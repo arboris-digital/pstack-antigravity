@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from .origin_bridge import OriginBridge
+
 
 def default_models_config_path() -> Path:
     xdg = os.environ.get("XDG_CONFIG_HOME")
@@ -38,12 +40,31 @@ class OrchestratorConfig:
     vertex: bool = False
     gcp_project: Optional[str] = None
     gcp_location: Optional[str] = None
-    prefer_origin_forge: bool = True
+    forge_override: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if self.forge_override is not None and self.forge_override not in ("gh", "origin"):
+            raise ValueError(
+                f"Invalid forge_override '{self.forge_override}'. Expected 'gh', 'origin', or None."
+            )
 
     def resolved_decision_log(self) -> Path:
         if self.decision_log_path is not None:
             return self.decision_log_path
         return self.workspace / "decisions.tsv"
+
+    def resolve_active_forge(self) -> str:
+        if self.forge_override is not None:
+            return self.forge_override
+        return OriginBridge(self.workspace).detect().forge
+
+    def active_forge_label(self) -> str:
+        forge = self.resolve_active_forge()
+        if forge == "gh":
+            return "GitHub (gh)"
+        if forge == "origin":
+            return "Cursor Origin (origin CLI)"
+        return "Auto-detected by git remote (gh / origin)"
 
     def load_model_preferences(self) -> dict[str, Any]:
         if self.models_config_path.exists():
@@ -90,7 +111,7 @@ class OrchestratorConfig:
                     f"- Plugin root: {self.plugin_root}",
                     f"- Worker rules path: {worker_path}",
                     f"- Decision log: {self.resolved_decision_log()}",
-                    f"- Preferred forge: {'Cursor Origin (origin CLI)' if self.prefer_origin_forge else 'GitHub (gh)'}",
+                    f"- Active forge: {self.active_forge_label()}",
                 ]
             )
         )

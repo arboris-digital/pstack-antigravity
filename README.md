@@ -40,8 +40,10 @@ cd pstack-antigravity
 To install into a single repository (required for Antigravity Remote Project VMs, which do not read `~/.gemini/config/plugins/`):
 
 ```bash
-./scripts/install-plugin.sh --repo /path/to/your/project --symlink
+./scripts/install-plugin.sh --repo /path/to/your/project
 ```
+
+Remote Project VMs need a real copy committed to the repo, not a local symlink.
 
 Open Antigravity and run `/setup-pstack` to pick your reasoning budget (`large`, `medium`, or `small`) and check your forge CLI and Remote Projects status.
 
@@ -59,7 +61,7 @@ Follow the path that matches your repositories:
 
 ### 3. Connect the Antigravity Python SDK (optional)
 
-Install `sdk-orchestrator` only if you want a persistent outer-loop supervisor or Tailscale webhook server. Requires Python 3.10 or newer.
+Install `sdk-orchestrator` only if you want a persistent outer-loop supervisor or Tailscale webhook server. Requires Python 3.10 or newer. On macOS, system `/usr/bin/python3` may be 3.9, so use `python3.11` or Homebrew Python (`python3 >= 3.10`) to create `.venv`.
 
 ```bash
 python3 -m venv .venv

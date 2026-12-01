@@ -163,11 +163,11 @@ class PstackOrchestrator:
         )
 
     async def babysit_pr(self, pr_number: int, mode: str = "check") -> RunResult:
-        forge_status = self.origin.detect()
+        active_forge = self.config.resolve_active_forge()
         pr_snapshot = self.origin.view_pr(pr_number)
         prompt = (
             f"Mode: {mode}\n"
-            f"Forge: {forge_status.forge}\n"
+            f"Forge: {active_forge}\n"
             f"Target PR: #{pr_number}\n\n"
             f"Live PR snapshot:\n{pr_snapshot}\n\n"
             "Follow the Babysit playbook strictly. Never rebase, retarget, force-push, or merge."
@@ -179,11 +179,14 @@ class PstackOrchestrator:
         branch: str,
         goal: str,
         verify_cmd: Optional[str] = None,
+        worker_path: Optional[str] = None,
     ) -> str:
         script = self.config.plugin_root / "scripts" / "remote-dispatch.sh"
         cmd = [str(script), "kickoff", "--branch", branch, "--goal", goal]
         if verify_cmd:
             cmd.extend(["--verify", verify_cmd])
+        if worker_path:
+            cmd.extend(["--worker-path", worker_path])
         proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
         return proc.stdout
 
@@ -199,6 +202,7 @@ class PstackOrchestrator:
 
         agy_bin = shutil.which("agy")
         forge = self.origin.detect()
+        recommended_forge = self.config.forge_override or forge.forge
         return {
             "workspace": str(self.config.workspace),
             "pluginRoot": str(self.config.plugin_root),
@@ -207,7 +211,7 @@ class PstackOrchestrator:
             "sdkPath": sdk_path,
             "agyCli": agy_bin or "",
             "forge": {
-                "recommended": forge.forge,
+                "recommended": recommended_forge,
                 "originBinary": forge.origin_binary or "",
                 "ghBinary": forge.gh_binary or "",
                 "remoteUrl": forge.remote_url,

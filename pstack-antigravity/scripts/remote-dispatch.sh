@@ -29,12 +29,14 @@ cmd_kickoff() {
   local branch="main"
   local goal=""
   local verify_cmd=""
+  local worker_path=".agents/plugins/pstack/skills/poteto-mode/worker.md"
 
   while [ $# -gt 0 ]; do
     case "$1" in
       --branch) branch="$2"; shift 2 ;;
       --goal) goal="$2"; shift 2 ;;
       --verify) verify_cmd="$2"; shift 2 ;;
+      --worker-path) worker_path="$2"; shift 2 ;;
       *) echo "Unknown arg: $1" >&2; exit 2 ;;
     esac
   done
@@ -45,7 +47,7 @@ cmd_kickoff() {
   fi
 
   cat <<EOF
-Read ${PLUGIN_ROOT}/skills/poteto-mode/worker.md before anything else.
+Read ${worker_path} before anything else.
 
 ## Goal
 ${goal}
@@ -53,7 +55,7 @@ ${goal}
 ## Environment & Base Branch
 1. Check out base branch \`${branch}\` and verify \`git rev-parse HEAD\`.
 2. Route PR operations automatically from \`git remote get-url origin\`:
-   - **GitHub (\`github.com\`):** Antigravity Remote Projects connect via GitHub OAuth out of the box — use \`gh pr\` and \`scripts/watch-pr/watch-pr\` with no extra forge CLI install required.
+   - **GitHub (\`github.com\`):** Antigravity Remote Projects connect via GitHub OAuth out of the box. Use \`gh pr\` and \`scripts/watch-pr/watch-pr\` with no extra forge CLI install required.
    - **Cursor Origin (\`origin.cursor.com\`):** Check \`command -v origin\` or \`~/.local/bin/origin\`. If missing inside this Remote Project VM, install via \`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh\`, stop cleanly if \`origin auth login\` is required from the user, and use \`origin pr\` / \`origin stack\`.
 3. Keep an append-only decision log in \`decisions.tsv\` (format: ts, phase, decision, why, evidence, result) and push your branch after each verified unit so any Cursor, Grok Bot, or Antigravity session can pick up seamlessly.
 EOF
@@ -76,9 +78,9 @@ usage() {
 Usage: remote-dispatch.sh <subcommand> [options]
 
 Subcommands:
-  doctor                                           Check agy CLI & Remote Agent readiness (JSON)
-  kickoff --branch <ref> --goal <text> [--verify <cmd>]  Generate a Remote Agent kickoff prompt
-  launch [--new-project] [agy flags...]            Launch `agy --remote-agent`
+  doctor                                                                        Check agy CLI & Remote Agent readiness (JSON)
+  kickoff --branch <ref> --goal <text> [--verify <cmd>] [--worker-path <path>]  Generate a Remote Agent kickoff prompt
+  launch [--new-project] [agy flags...]                                         Launch `agy --remote-agent`
 EOF
 }
 

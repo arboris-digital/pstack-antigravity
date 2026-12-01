@@ -49,5 +49,5 @@ chmod +x "$DEST"/scripts/*.sh "$DEST"/scripts/*.mjs "$DEST"/hooks/*.mjs 2>/dev/n
 
 echo "Done. Antigravity discovers the plugin automatically on your next turn."
 echo "Next steps:"
-echo "  1. Run /setup-pstack in Antigravity to choose your budget & check Cursor Origin."
+echo "  1. Run /setup-pstack in Antigravity to choose your budget & check GitHub (gh) or Cursor Origin (origin)."
 echo "  2. Optionally install the Python SDK orchestrator: pip install -e $REPO_ROOT/sdk-orchestrator"

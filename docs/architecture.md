@@ -1,6 +1,6 @@
 # Architecture: Cursor / Grok Bot → Google Antigravity Mapping
 
-This port preserves 100% of upstream `cursor/plugins/pstack` (`v0.15.46`) while optimizing execution for **Google Antigravity** (Google AI Ultra personal account + Remote Projects + Antigravity Python SDK) and **Cursor Origin** as the shared git forge.
+This port preserves 100% of upstream `cursor/plugins/pstack` (`v0.15.46`) and runs on **Google Antigravity** (Google AI Ultra personal account, Remote Projects, and the Antigravity Python SDK) with automatic dual-forge routing for **GitHub** (`gh` and `watch-pr`) and **Cursor Origin** (`origin pr` and `origin stack`).
 
 ## 1. System Topology
 
@@ -10,10 +10,10 @@ flowchart LR
     ORCH --> SWARM["Native Swarm & run_workflow (share / branch workspaces)"]
     ORCH --> REMOTE["Antigravity Remote Projects (agy --remote-agent cloud VMs)"]
     ORCH --> VERIFY["pstack-verifier + verify-<app> CLI / browser subagent"]
-    SWARM --> ORIGIN["Cursor Origin (origin pr / origin stack)"]
-    REMOTE --> ORIGIN
-    VERIFY --> ORIGIN
-    ORIGIN <--> OTHER["Cursor / Grok Bot (shared repo state: decisions.tsv, .pstack/, verify-<app>)"]
+    SWARM --> FORGE["Dual Git Forge: GitHub (gh / watch-pr) or Cursor Origin (origin pr / origin stack)"]
+    REMOTE --> FORGE
+    VERIFY --> FORGE
+    FORGE <--> OTHER["Cursor / Grok Bot (shared repo state: decisions.tsv, .pstack/, verify-<app>)"]
 ```
 
 ## 2. Feature-by-Feature Mapping (Upstream `pstack` + `@poteto` Guides)
@@ -21,7 +21,7 @@ flowchart LR
 | Source Concept | Origin | Antigravity Implementation |
 | --- | --- | --- |
 | `/poteto-mode` + 22 playbooks + 24 principles | `cursor/plugins/pstack` | Synced verbatim into `pstack-antigravity/skills/` + always-on harness adapter in `rules/AGENTS.md` |
-| Cursor Custom Mode (`Opt+Enter` pin) | Pt. 1 Guide | `agents/pstack-orchestrator.md` (`mainAgent: true` — keeps `poteto-mode` pinned across every turn) |
+| Cursor Custom Mode (`Opt+Enter` pin) | Pt. 1 Guide | `agents/pstack-orchestrator.md` (`mainAgent: true`, keeps `poteto-mode` pinned across every turn) |
 | Cursor Cloud Agents (`environment: "cloud"`) | Pt. 1 Guide + `swarm` / `shipping` / `autopilot-full` | Local fast isolation: `swarm` (`workspace: "share"`/`"branch"`). True cloud VM: **Antigravity Remote Projects** (`skills/remote-agent-dispatch/SKILL.md`, `agy --remote-agent --new-project`) |
 | Grok Bot persistent coordinator / Chief of Staff | Pt. 1 & 3 Guides | `agents/pstack-orchestrator.md` (in-app) + `sdk-orchestrator` (`google-antigravity` Python SDK daemon) |
 | Grok Bot webhook routines + Tailscale UI (`make-bot-ui`) | `skills/make-bot-ui` | `sdk-orchestrator/pstack_orchestrator/webhook_server.py` + adapted `skills/make-bot-ui/SKILL.md` |
@@ -29,5 +29,5 @@ flowchart LR
 | Verification CLI ("Build the Lever") + Feature Maps | Pt. 1 Guide (`create-verification-skill`) | Cross-harness `.agents/skills/verify-<app>/` (symlinked to `.cursor/skills/`) + Antigravity `browser` subagent when no CDP/Playwright CLI exists yet |
 | `cursor-team-kit` `/deslop`, `control-ui`, `control-cli` | `pstack` README | Bundled `skills/deslop/SKILL.md` + `browser` subagent / `run_command` PTY |
 | Cursor `/loop` & Grok Bot scheduled routines | `autonomous-run.md` / Post 3 | Antigravity `schedule` tool (`/schedule`, `/goal`) + `pstack-agy autopilot` closed-loop runner |
-| Cursor Origin (`origin` CLI) | `shipping.md`, `babysit.md`, `opening-a-pr.md`, `worktree-audit.sh` | First-class `skills/origin-forge/SKILL.md`, `scripts/origin-cli.sh`, `hooks/session-start.mjs`, and `OriginBridge` in SDK |
+| Dual git forge: GitHub (`gh` / `watch-pr`) and Cursor Origin (`origin pr` / `origin stack`) | `shipping.md`, `babysit.md`, `opening-a-pr.md`, `worktree-audit.sh` | Automatic remote routing via `skills/origin-forge/SKILL.md`, `scripts/origin-cli.sh`, `hooks/session-start.mjs`, and `OriginBridge` in SDK (GitHub uses `gh` and bundled `watch-pr`; `origin.cursor.com` uses `origin pr` and `origin stack`) |
 | Multi-model panels (`/arena`, `/interrogate`, cross-judge) | Pt. 2 Guide + `arena` / `interrogate` | `swarm(action="models")` multi-model pinning when entitled + `scripts/configure-models.mjs` for subagent tiers |

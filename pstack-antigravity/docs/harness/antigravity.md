@@ -1,16 +1,16 @@
-# pstack in Google Antigravity — Complete Harness Reference
+# pstack in Google Antigravity: Complete Adapter Reference
 
 This document is the Antigravity counterpart to `docs/harness/claude-code.md`. `rules/AGENTS.md` loads the condensed adapter automatically whenever the `pstack` plugin is enabled; this file records the full architecture, command mappings, Remote Project behavior, and SDK orchestrator integration.
 
 ## 1. Philosophy Alignment
 
 Upstream `pstack` (Lauren Tan / `@poteto`, v0.15.46) is built on four pillars:
-1. **Closed-loop verification** ("Build the Lever" — give agents an agent-friendly CLI + feature map so they prove behavior on the real artifact).
+1. **Closed-loop verification** ("Build the Lever", giving agents an agent-friendly CLI and feature map so they prove behavior on the real artifact).
 2. **Deep-first rigor before parallelism** (`/poteto-mode`, 22 playbooks, 24 principles, `/architect`, `/arena`, `/interrogate`, `/deslop`, `/no-comments`).
 3. **Clean context separation** (persistent coordinator owns the playbook, gates, and decision trail; fresh subagents/cloud workers execute isolated units).
 4. **Goal-first automation** (separate Goal vs Process, surface tacit knowledge, use unique IDs across tools, wire feedback loops and event/scheduled routines).
 
-Google Antigravity provides native primitives for every pillar—often stronger than worktree-only workarounds:
+Google Antigravity provides native features for every pillar, often stronger than worktree-only workarounds:
 - **Native Swarm (`swarm`)** gives workers isolated `share` (worktree-equivalent) or `branch` (clone) workspaces, a shared message board, and per-worker model pinning (`swarm(action="models")`).
 - **Dynamic Workflows (`run_workflow`)** runs Python DAGs (`parallel`, `pipeline`, `phase`) over many independent agent tasks.
 - **Remote Projects / Remote Agents** (`agy --remote-agent --new-project` or Antigravity App Remote Projects on Google AI Ultra) run agents inside isolated Google-managed cloud VMs that keep working after your laptop sleeps.
@@ -58,21 +58,25 @@ Run `/setup-pstack` (or `node <plugin_root>/scripts/configure-models.mjs`) to wr
 
 | Artifact | Cursor Path | Antigravity Path | Shared Interop Path |
 | --- | --- | --- | --- |
-| Global plugin | `~/.cursor/plugins/pstack/` | `~/.gemini/config/plugins/pstack/` | — |
-| Workspace plugin | `.cursor-plugin/` | `.agents/plugins/pstack/` | — |
+| Global plugin | `~/.cursor/plugins/pstack/` | `~/.gemini/config/plugins/pstack/` | None |
+| Workspace plugin | `.cursor-plugin/` | `.agents/plugins/pstack/` | None |
 | Project verify skill | `.cursor/skills/verify-<app>/` | `.agents/skills/verify-<app>/` | Canonical in `.agents/skills/verify-<app>/`, symlinked into `.cursor/skills/` |
-| Model config | `~/.cursor/rules/pstack-models.mdc` | `~/.config/pstack/antigravity-models.json` | — |
+| Model config | `~/.cursor/rules/pstack-models.mdc` | `~/.config/pstack/antigravity-models.json` | None |
 | Session transcripts | `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl` | `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (`~/.gemini/antigravity/brain/<id>/...`) | Read both in `/recall` and `/session-pickup` |
 | Decision trail | `decisions.tsv` / `.audit/<slug>.tsv` | `decisions.tsv` / `.audit/<slug>.tsv` | Identical TSV format |
 | Pause / resume note | `/tmp/<slug>-resume.md` | `.pstack/resume.md` (or `/tmp/<slug>-resume.md`) | Identical markdown checkpoint |
 
-## 3. Cursor Origin Integration
+## 3. Dual-Forge Integration: GitHub & Cursor Origin
 
-Cursor Origin (`origin`) is treated as a first-class git forge both locally (macOS `~/.local/bin/origin`) and inside Antigravity Remote Project VMs:
-- **Helper script:** `<plugin_root>/scripts/origin-cli.sh`
-  - `origin-cli.sh detect` — finds `origin`, checks whether the repo points to `origin.cursor.com`, checks auth state, outputs JSON.
-  - `origin-cli.sh ensure` — installs `origin` inside a fresh VM if missing (`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`) and prints the exact auth step for the user.
-  - `origin-cli.sh exec <args...>` — runs the resolved `origin` binary with clean PATH.
-- **SessionStart hook (`hooks/session-start.mjs`)** automatically runs a fast, read-only check on session start (no network calls) and injects a 1–3 line orientation note noting:
-  1. Whether `origin` CLI is installed and whether the workspace remote is Cursor Origin (`origin.cursor.com`).
-  2. Whether a shared `.pstack/resume.md`, `.pstack/plans/`, or `decisions.tsv` handoff artifact exists from a prior Cursor / Grok Bot / Antigravity run.
+GitHub (`gh`) and Cursor Origin (`origin`) are equal first-class git forges locally and inside Antigravity Remote Project VMs. Forge selection reads `git remote get-url origin` automatically so GitHub-only repositories never need `origin` installed:
+
+- **GitHub (`github.com` remote).** Routes PR operations to `gh pr` and CI watching to the bundled `skills/poteto-mode/scripts/watch-pr/watch-pr` script. Antigravity Remote Projects connect GitHub repositories via native OAuth automatically.
+- **Cursor Origin (`origin.cursor.com` remote).** Routes PR and stack operations to `origin pr` and `origin stack`, resolving `origin` from `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, or `/opt/homebrew/bin/origin`.
+- **Helper script (`<plugin_root>/scripts/origin-cli.sh`).**
+  - `origin-cli.sh detect [--repo <path>]` inspects `git remote get-url origin`, `gh`, and `origin` availability and auth state, then outputs JSON containing `isGitHubRemote`, `isOriginRemote`, and `recommendedForge` (`gh`, `origin`, or `none`).
+  - `origin-cli.sh ensure [--dry-run]` installs `origin` inside a fresh VM if missing (`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`) and exits `10` with the `origin auth login` step when authentication is required.
+  - `origin-cli.sh exec <args...>` runs the resolved `origin` binary with a clean `PATH`.
+- **SessionStart hook (`hooks/session-start.mjs`).** Runs a fast, read-only check on session start (no network calls) and injects a 1 to 3 line orientation note reporting:
+  1. For `origin.cursor.com` remotes, whether `origin` is installed (or how to install it via `scripts/origin-cli.sh ensure` and `origin auth login`) and to use `origin pr` and `origin stack`.
+  2. For `github.com` remotes, whether `gh` is available on `PATH` and to use `gh pr` and `watch-pr`.
+  3. Whether a shared `.pstack/resume.md`, `.pstack/plans/`, `.audit/`, or `decisions.tsv` handoff artifact exists from a prior Cursor, Grok Bot, or Antigravity run.

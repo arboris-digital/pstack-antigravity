@@ -42,16 +42,71 @@ class DecisionLogTests(unittest.TestCase):
 
 
 class ConfigAndBridgeTests(unittest.TestCase):
-    def test_loads_pstack_system_instructions_with_playbook(self) -> None:
+    @staticmethod
+    def _init_git_repo(path: Path, remote_url: str) -> None:
+        subprocess.run(["git", "init", "-q"], cwd=str(path), check=True)
+        subprocess.run(["git", "remote", "add", "origin", remote_url], cwd=str(path), check=True)
+
+    def test_loads_pstack_system_instructions_with_github_workspace(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
-        cfg = OrchestratorConfig(
-            workspace=repo_root,
-            plugin_root=repo_root / "pstack-antigravity",
-        )
-        instructions = cfg.load_system_instructions(playbook="shipping")
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            self._init_git_repo(workspace, "https://github.com/arboris-digital/pstack-antigravity.git")
+            cfg = OrchestratorConfig(
+                workspace=workspace,
+                plugin_root=repo_root / "pstack-antigravity",
+            )
+            instructions = cfg.load_system_instructions(playbook="shipping")
         self.assertIn("pstack in Google Antigravity", instructions)
         self.assertIn("Active Playbook: shipping", instructions)
-        self.assertIn("Cursor Origin", instructions)
+        self.assertIn("- Active forge: GitHub (gh)", instructions)
+        self.assertNotIn("- Active forge: Cursor Origin (origin CLI)", instructions)
+
+    def test_loads_pstack_system_instructions_with_origin_workspace(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            self._init_git_repo(workspace, "https://origin.cursor.com/arboris-digital/pstack-antigravity.git")
+            cfg = OrchestratorConfig(
+                workspace=workspace,
+                plugin_root=repo_root / "pstack-antigravity",
+            )
+            instructions = cfg.load_system_instructions(playbook="shipping")
+        self.assertIn("pstack in Google Antigravity", instructions)
+        self.assertIn("Active Playbook: shipping", instructions)
+        self.assertIn("- Active forge: Cursor Origin (origin CLI)", instructions)
+        self.assertNotIn("- Active forge: GitHub (gh)", instructions)
+
+    def test_system_instructions_forge_override_and_fallback(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            self._init_git_repo(workspace, "https://origin.cursor.com/org/repo.git")
+            forced_gh = OrchestratorConfig(
+                workspace=workspace,
+                plugin_root=repo_root / "pstack-antigravity",
+                forge_override="gh",
+            )
+            self.assertIn("- Active forge: GitHub (gh)", forced_gh.load_system_instructions())
+
+            with self.assertRaises(ValueError):
+                OrchestratorConfig(
+                    workspace=workspace,
+                    plugin_root=repo_root / "pstack-antigravity",
+                    forge_override="gitlab",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = OrchestratorConfig(
+                workspace=Path(tmp),
+                plugin_root=repo_root / "pstack-antigravity",
+            )
+            with (
+                mock.patch.object(OriginBridge, "find_origin_binary", return_value=None),
+                mock.patch.object(OriginBridge, "find_gh_binary", return_value=None),
+            ):
+                instructions = cfg.load_system_instructions()
+            self.assertIn("- Active forge: Auto-detected by git remote (gh / origin)", instructions)
 
     def test_doctor_and_remote_kickoff(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
@@ -64,10 +119,25 @@ class ConfigAndBridgeTests(unittest.TestCase):
         self.assertTrue(doc["pluginManifestExists"])
         self.assertIn("isGitHubRemote", doc["forge"])
         kickoff = orch.build_remote_kickoff("main", "Fix flaky auth test", verify_cmd="pytest")
-        self.assertIn("worker.md before anything else.", kickoff)
+        first_line = kickoff.splitlines()[0]
+        self.assertEqual(
+            first_line,
+            "Read .agents/plugins/pstack/skills/poteto-mode/worker.md before anything else.",
+        )
+        self.assertNotIn(str(repo_root), first_line)
         self.assertIn("GitHub", kickoff)
         self.assertIn("origin auth login", kickoff)
         self.assertIn("pytest", kickoff)
+
+        custom_kickoff = orch.build_remote_kickoff(
+            "main",
+            "Fix flaky auth test",
+            worker_path="/opt/pstack/skills/poteto-mode/worker.md",
+        )
+        self.assertEqual(
+            custom_kickoff.splitlines()[0],
+            "Read /opt/pstack/skills/poteto-mode/worker.md before anything else.",
+        )
 
     def test_origin_bridge_detect_does_not_crash_outside_git_repo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

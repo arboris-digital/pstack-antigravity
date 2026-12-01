@@ -8,8 +8,8 @@
     "name": "Lauren Tan (upstream pstack) + Antigravity port",
     "url": "https://github.com/cursor/plugins/tree/main/pstack"
   },
-  "homepage": "https://github.com/cursor/plugins/tree/main/pstack",
-  "repository": "https://github.com/cursor/plugins",
+  "homepage": "https://github.com/arboris-digital/pstack-antigravity",
+  "repository": "https://github.com/arboris-digital/pstack-antigravity",
   "suggestedPrompts": [
     "/setup-pstack Configure Antigravity model tiers, GitHub/Cursor Origin forges, and Remote Projects",
     "/poteto-mode Investigate or fix a bug with full verification and GitHub or Cursor Origin PR workflow",

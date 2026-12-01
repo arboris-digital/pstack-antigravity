@@ -33,9 +33,9 @@ Run these three read-only checks first:
 ### 2. Choose Reasoning / Cost Budget
 
 Use `ask_question` with these exact options (marking `(Recommended)` on the first):
-- `(Recommended) large — max rigor (pro/inherit for orchestrator, code, and verification)`
-- `medium — balanced (pro orchestrator & code, flash verifiers/workers)`
-- `small — fast & economical (flash / flash_lite delegates)`
+- `(Recommended) large: max rigor (pro/inherit for orchestrator, code, and verification)`
+- `medium: balanced (pro orchestrator & code, flash verifiers/workers)`
+- `small: fast & economical (flash / flash_lite delegates)`
 
 ### 3. Confirm Per-Role Assignments & Apply
 
@@ -61,7 +61,7 @@ This writes `~/.config/pstack/antigravity-models.json` and updates only the `mod
   - If the repo uses `github.com` (`isGitHubRemote: true`), confirm `gh` is available and authenticated (`gh auth login` if needed). Never tell a GitHub-only user to install `origin`.
   - If the repo uses `origin.cursor.com` (`isOriginRemote: true`) and `origin` is missing (such as in a Remote Project VM), offer to run `<plugin_root>/scripts/origin-cli.sh ensure` and remind the user to run `origin auth login` themselves.
 - **Remote Projects:** Report `agy --version` (needs `>= 1.4.12` for `agy --remote-agent`). Remind the user they can also create Remote Projects directly in the Antigravity App (**+ → New Remote Project**).
-- **Antigravity Python SDK (`sdk-orchestrator`):** If the user wants the persistent Grok-Bot-style daemon or Tailscale webhook UI server, remind them to install `pip install google-antigravity` in their Python 3.11+ venv and run `pstack-agy doctor`.
+- **Antigravity Python SDK (`sdk-orchestrator`):** If the user wants the persistent Grok-Bot-style daemon or Tailscale webhook UI server, remind them to install `pip install google-antigravity` in their Python 3.10+ venv and run `pstack-agy doctor`.
 
 ### 5. Offer Cross-Harness Verification Skills (Optional)
 

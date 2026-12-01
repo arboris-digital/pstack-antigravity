@@ -1,10 +1,10 @@
 # pstack Antigravity SDK Orchestrator (`pstack-agy`)
 
-Persistent coordinator, closed-loop autopilot runner, Cursor Origin CLI bridge, Remote Project kickoff builder, and Tailscale webhook server powered by the [Antigravity Python SDK](https://github.com/google-antigravity/antigravity-sdk-python) (`google-antigravity`).
+Persistent coordinator, closed-loop autopilot runner, dual-forge GitHub (`gh`) and Cursor Origin (`origin`) bridge, Remote Project kickoff builder, and Tailscale webhook server powered by the [Antigravity Python SDK](https://github.com/google-antigravity/antigravity-sdk-python) (`google-antigravity`).
 
 ## Connect & Install
 
-Requires Python 3.10+.
+Requires Python 3.10 or newer. On macOS, system `/usr/bin/python3` may be 3.9, so use `python3.11` or Homebrew Python (`python3 >= 3.10`) to create `.venv`.
 
 ```bash
 python3 -m venv .venv
@@ -35,11 +35,11 @@ pstack-agy origin-status
     --verify "npm test" \
     --max-iterations 10
   ```
-- **Babysit a Cursor Origin PR:**
+- **Babysit a GitHub or Cursor Origin PR:**
   ```bash
   pstack-agy --workspace /path/to/repo babysit --pr 42 --mode check
   ```
-- **Generate a Remote Project VM kickoff (with Cursor Origin bootstrap):**
+- **Generate a Remote Project VM kickoff (for GitHub or Cursor Origin):**
   ```bash
   pstack-agy remote-kickoff --branch main --goal "Fix auth race" --verify "pytest"
   ```
