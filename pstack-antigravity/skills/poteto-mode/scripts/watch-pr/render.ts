@@ -1,4 +1,20 @@
 import type * as T from "./types.ts";
+const ANSI_ESCAPE_RE =
+  /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[PX^_][^\x1b]*\x1b\\|\x1b[@-Z\\-_]|\x9b[0-9;?]*[ -/]*[@-~]|\x9d[^\x07\x9c\x1b]*(?:\x07|\x9c|\x1b\\)/g;
+const CONTROL_CHARS_RE = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+const SINGLE_LINE_CONTROL_RE = /[\x00-\x08\x0a-\x1f\x7f-\x9f]/g;
+export function sanitizeText(
+  value: string,
+  options?: { readonly singleLine?: boolean }
+): string {
+  const stripped = value.replace(ANSI_ESCAPE_RE, "");
+  if (options?.singleLine) {
+    return stripped
+      .replace(/\r?\n/g, " ")
+      .replace(SINGLE_LINE_CONTROL_RE, "");
+  }
+  return stripped.replace(CONTROL_CHARS_RE, "");
+}
 export const renderJson = (verdict: T.WatcherVerdict): string =>
   `${JSON.stringify(verdict)}\n`;
 function ciCell(row: T.PrSnapshot): string {
@@ -45,7 +61,9 @@ function mergeCell(row: T.PrSnapshot): string {
 export function renderStatusTable(rows: T.NonEmpty<T.PrSnapshot>): string {
   const lines = ["| PR | CI | Review | Merge |", "| --- | --- | --- | --- |"];
   for (const row of rows) {
-    const url = `https://github.com/${row.context.owner}/${row.context.repo}/pull/${row.context.number}`;
+    const owner = sanitizeText(row.context.owner, { singleLine: true });
+    const repo = sanitizeText(row.context.repo, { singleLine: true });
+    const url = `https://github.com/${owner}/${repo}/pull/${row.context.number}`;
     lines.push(
       `| [#${row.context.number}](${url}) | ${ciCell(row)} | ${reviewCell(row)} | ${mergeCell(row)} |`
     );
@@ -54,14 +72,15 @@ export function renderStatusTable(rows: T.NonEmpty<T.PrSnapshot>): string {
 }
 function threadLine(thread: T.ReviewThread): string {
   const comment = thread.firstComment;
+  const firstBodyLine = (comment?.body ?? "").split(/\r?\n/, 1)[0] ?? "";
   return [
-    thread.id,
-    comment?.path ?? "None",
+    sanitizeText(thread.id, { singleLine: true }),
+    sanitizeText(comment?.path ?? "None", { singleLine: true }),
     comment?.line ?? "None",
-    comment?.authorLogin ?? "None",
+    sanitizeText(comment?.authorLogin ?? "None", { singleLine: true }),
     `isBugBot=${thread.isBugbot}`,
     `bugbotReviewPasses=${thread.bugbotReviewPasses}`,
-    (comment?.body ?? "").split(/\r?\n/, 1)[0]?.slice(0, 180) ?? "",
+    sanitizeText(firstBodyLine, { singleLine: true }).slice(0, 180),
   ].join(" ");
 }
 type StatusQueryBlocker = {
@@ -90,7 +109,7 @@ function renderBlocker(blocker: T.MergeBlocker | StatusQueryBlocker): string {
       const failed = blocker.ci.kind === "ci-failing" ? blocker.ci.failed : [];
       const details = failed.map(
         (check) =>
-          `${check.name} ${check.reportedState} ${check.description} ${check.link}`
+          `${sanitizeText(check.name, { singleLine: true })} ${sanitizeText(check.reportedState, { singleLine: true })} ${sanitizeText(check.description, { singleLine: true })} ${sanitizeText(check.link, { singleLine: true })}`
       );
       if (blocker.ci.kind === "ci-github-rejected")
         details.push(
@@ -121,7 +140,7 @@ function renderBlocker(blocker: T.MergeBlocker | StatusQueryBlocker): string {
       return [
         "BLOCKER: status-query",
         `failures=${blocker.failures}`,
-        `detail=${blocker.failure.detail}`,
+        `detail=${sanitizeText(blocker.failure.detail, { singleLine: true })}`,
         "action=verify current PR context, GitHub authentication, and API availability, then rearm",
       ].join("\n");
     default: {
@@ -143,7 +162,7 @@ export function renderPretty(verdict: T.WatcherVerdict): string {
     case "ADVANCE":
       return `ADVANCE: merged #${verdict.merged.number}; next=#${verdict.frontier.number}; remaining=${verdict.remaining}\n`;
     case "RETRY":
-      return `RETRY: GitHub status query failed; retrying in ${verdict.retryInSeconds}s\ndetail=${verdict.failure.detail}\n`;
+      return `RETRY: GitHub status query failed; retrying in ${verdict.retryInSeconds}s\ndetail=${sanitizeText(verdict.failure.detail, { singleLine: true })}\n`;
     case "BLOCKER":
       return `${renderBlocker(verdict.blocker)}\n`;
     case "READY": {

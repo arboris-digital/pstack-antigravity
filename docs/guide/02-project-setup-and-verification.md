@@ -27,7 +27,14 @@ If you have not authenticated with Cursor Origin yet and plan to clone the Curso
 Pick the install target that matches where your sessions run:
 
 - **Global workstation install.** Run `./scripts/install-plugin.sh --global --symlink` from your `pstack-antigravity` checkout. This links `~/.gemini/config/plugins/pstack` to `pstack-antigravity/` so every local Antigravity App, Antigravity CLI, and IDE workspace loads the plugin automatically.
-- **Per-repository install for Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app`. This copies the plugin into `/path/to/app/.agents/plugins/pstack`. Antigravity Remote Project VMs do not read `~/.gemini/config/plugins/`, so committing `.agents/plugins/pstack` (or keeping it on your branch) lets every cloud VM load the exact same rules, agents, skills, and hooks.
+- **1x quota-saver install (`--no-custom-agents`).** Custom plugin agents consume 4x Gemini quota compared to 1x standard quota on Antigravity's built-in `self` and `research` subagents (`google-antigravity/antigravity-cli#1890`). Pass `--no-custom-agents` to omit `agents/` while preserving `skills/no-comments/references/comment-sicko.md` and `skills/thermos/references/`:
+
+```bash
+./scripts/install-plugin.sh --global --no-custom-agents
+```
+
+`--no-custom-agents` requires a copied install and cannot be combined with `--symlink`, because stripping `agents/` must not modify your source checkout.
+- **Per-repository install for Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` (or add `--no-custom-agents` for 1x quota inside cloud VMs). This copies the plugin into `/path/to/app/.agents/plugins/pstack`. Antigravity Remote Project VMs do not read `~/.gemini/config/plugins/`, so committing `.agents/plugins/pstack` (or keeping it on your branch) lets every cloud VM load the exact same rules, agents, skills, and hooks.
 
 If you plan to change agent model tiers locally without modifying your `pstack-antigravity` git checkout, omit `--symlink` during a global install:
 
@@ -36,6 +43,8 @@ If you plan to change agent model tiers locally without modifying your `pstack-a
 ```
 
 Verify that Antigravity detects the plugin on your next turn. When you open a repository with a GitHub or Cursor Origin remote or shared handoff files, the `SessionStart` hook in [session-start.mjs](../../pstack-antigravity/hooks/session-start.mjs) prints a one-line to three-line orientation note.
+
+To silence that orientation banner, set `PSTACK_SESSION_HOOK=off` in your shell environment (it also accepts `0` or `false`) or add `"sessionHook": false` to `~/.config/pstack/antigravity-models.json`.
 
 ### Run `/setup-pstack` to set budgets and model tiers
 
@@ -107,7 +116,7 @@ gh auth login
 gh auth status
 ```
 
-Once `gh` is authenticated, `pstack` creates PRs with `gh pr create`, watches CI and review threads with `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr`, and merges stacks with `gh pr merge --squash`.
+Once `gh` is authenticated, `pstack` creates PRs with `gh pr create`, watches CI and review threads with `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` (hardened for fork-PR isolation and ANSI escape sanitization per `cursor/plugins#1194`), and merges stacks with `gh pr merge --squash`.
 
 In Antigravity Remote Project VMs, GitHub repositories connect through native OAuth automatically. You do not need to install extra forge binaries or credential helpers inside the VM. Before launching a Remote Project from the CLI, check that your local `agy` binary meets the `1.4.12` minimum version with [remote-dispatch.sh](../../pstack-antigravity/scripts/remote-dispatch.sh):
 
@@ -202,7 +211,7 @@ Run `/create-verification-skill` inside Antigravity on your target project, or i
    - `Driving it with <cli>`
    - `Gotchas`
 
-Before handing the skill back, `/create-verification-skill` executes its own instructions end to end on one mapped feature. It launches the app, runs `doctor`, drives the flow, saves evidence, runs `cleanup`, and confirms the evidence still exists on disk after teardown. As upstream [create-verification-skill](../../pstack-antigravity/skills/create-verification-skill/SKILL.md) states, "A generated skill that was never executed is a draft, not a deliverable."
+Before handing the skill back, `/create-verification-skill` executes its own instructions end to end on one mapped feature. It launches the app, runs `doctor`, drives the flow, saves evidence, runs `cleanup`, and confirms the evidence still exists on disk after teardown. Keep every `SKILL.md` file under Antigravity's 24,000-byte body cap by moving long feature maps and rubrics into `references/`. As upstream [create-verification-skill](../../pstack-antigravity/skills/create-verification-skill/SKILL.md) states, "A generated skill that was never executed is a draft, not a deliverable."
 
 ### Share one verification skill across Antigravity, Cursor, and Grok Bot
 
@@ -250,6 +259,7 @@ Complete this checklist once per repository before alternating between Antigravi
 2. **Update `.gitignore` for local run state.** Ignore `decisions.tsv`, `.audit/`, `.pstack/resume.md`, and `.pstack/plans/` by default. Force-add `decisions.tsv` only when a PR reviewer needs the audit trail.
 3. **Verify your git remote and forge auth.** Confirm `git remote get-url origin` points to either `github.com` (verified with `gh auth status`) or `origin.cursor.com` (verified with `./pstack-antigravity/scripts/origin-cli.sh detect`).
 4. **Commit your shared `verify-<app>` skill.** Keep `.agents/skills/verify-<app>/` and its `.cursor/skills/verify-<app>` symlink checked in so local sessions and Remote Project VMs share one driver.
-5. **Vendor the plugin only when using Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` on repos that execute inside cloud VMs.
+5. **Vendor the plugin only when using Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` (adding `--no-custom-agents` if you want 1x Gemini quota) on repos that execute inside cloud VMs.
+6. **Respect Antigravity step and file limits.** Keep active `update_steps` lists at 12 items or fewer and track larger checklists in `todo.md` or `.pstack/plans/<slug>.md`. When updating the plugin itself, run `node scripts/validate-plugin.mjs` (which enforces Antigravity's 24,000-byte cap on `rules/AGENTS.md` and every `SKILL.md`) and `node --test tests/plugin.test.mjs`, matching the checks in [.github/workflows/ci.yml](../../.github/workflows/ci.yml). Review [NOTICE.md](../../NOTICE.md) and [SYNC-LOG.md](../../SYNC-LOG.md) after syncing upstream updates.
 
 Next, read [03-commands-and-workflows.md](03-commands-and-workflows.md) for command selection tables, six complete workflows, and Antigravity pitfalls. For the full Cursor to Antigravity tool mapping, see [architecture.md](../architecture.md) and [antigravity.md](../../pstack-antigravity/docs/harness/antigravity.md).

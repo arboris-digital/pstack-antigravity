@@ -25,7 +25,7 @@ The user requires **full `/poteto-mode` and complete `pstack` execution by defau
 | `Task` (spawn single subagent) | `invoke_subagent` (`TypeName`, `Role`, `Prompt`, `Model`, `Workspace`). Runs in the background automatically and wakes you when done; never poll. |
 | `Task` fan-out / `/swarm` / multi-agent team | Native `swarm` (`action: "add"`, `tasks: [...]`, `workspace: "share"` or `"branch"`, optional `model` from `swarm(action="models")`) or `run_workflow` (Python `parallel` / `pipeline` / `phase` DAG). |
 | `AskQuestion` | `ask_question` (for multi-choice design/preference calls) or plain text for simple yes/no. Never ask inside a worker (`worker.md` rule). |
-| Open a todolist / TodoWrite | Maintain a concise task checklist in your artifact (`task.md` in `<Artifact Directory Path>`) or reply header and update it at each phase. |
+| `Open a todolist / TodoWrite` | `update_steps` (3–12 short imperative phases, 2–6 words each); put detailed checklists in `todo.md`, `task.md`, or `.pstack/plans/<slug>.md`. |
 | Run another pstack skill (`/name` or **name** skill) | `read_file` on `<plugin_root>/skills/<name>/SKILL.md` and follow it. |
 | `Grep`, `Glob` | `run_command` with `rg` / `find` (or `read_file`). |
 | `/loop` (Cursor built-in wake loop) | `schedule` tool (`DurationSeconds` or `CronExpression`, `TimerCondition` for early wakeup on subagent/task messages) or `/schedule` / `/goal` slash commands, or `sdk-orchestrator` daemon for cross-session persistence. |
@@ -76,3 +76,14 @@ Keep project workflow artifacts harness-agnostic so you can alternate between Gr
 - **Multi-phase plans:** `.pstack/plans/<slug>.md` (deleted once landed, per `multi-phase-plan.md`).
 - **Project verification skills (`verify-<app>`):** Write canonical files in `.agents/skills/verify-<app>/` and symlink/mirror to `.cursor/skills/verify-<app>/` when `.cursor/` exists so Cursor, Grok Bot, and Antigravity all share the same CLI lever and `references/features/` feature map.
 - **Transcripts:** In Antigravity, this conversation's transcript is at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (start compact; use `transcript_full.jsonl` only for truncated lines). For `/recall`, `/session-pickup`, and `/automate-me`, inspect both Antigravity transcripts (`~/.gemini/antigravity/brain/*/`) and Cursor transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`) when accessible.
+
+## 6. Antigravity Runtime Guardrails & Quota-Saver Mode
+
+- **Quota-saver mode (`--no-custom-agents` / `google-antigravity/antigravity-cli#1890`):** Custom plugin `agents/*.md` can bill at 4x standard Gemini quota compared to 1x for built-in `self` and `research` subagents. When installed with `install-plugin.sh --no-custom-agents` (omitting `agents/`), route delegates to built-ins instead:
+  - `poteto-agent` -> `self` (still start line 1 with `Read <plugin_root>/skills/poteto-mode/worker.md before anything else.`)
+  - `pstack-verifier` / `comment-sicko` -> `research` (for `comment-sicko`, read `<plugin_root>/skills/no-comments/references/comment-sicko.md`)
+  - `thermos` reviewers -> `research` (reading `<plugin_root>/skills/thermos/references/`)
+- **`update_steps` 12-item cap:** Keep `update_steps` to 3–12 short imperative phases (2–6 words each). Store granular checklists in `todo.md` or `.pstack/plans/<slug>.md`.
+- **24,000-byte skill body cap:** Every `SKILL.md` (and this `rules/AGENTS.md`) must stay under 24,000 bytes; `scripts/validate-plugin.mjs` enforces this cap. Move long reference material into `references/`.
+- **`SessionStart` hook opt-out:** Set `PSTACK_SESSION_HOOK=off` (also accepts `0` or `false`, case-insensitive) or `"sessionHook": false` in `~/.config/pstack/antigravity-models.json` to make `hooks/session-start.mjs` emit `{}` and exit immediately without touching git or disk.
+- **Bundled workflow & review skills:** In addition to core `/poteto-mode`, this plugin bundles `/reframe`, `/fix-ci`, `/fix-merge-conflicts`, `/get-pr-comments`, `/make-pr-easy-to-review`, `/what-did-i-get-done`, `/thermos`, `/thermo-nuclear-review`, and `/thermo-nuclear-code-quality-review`.

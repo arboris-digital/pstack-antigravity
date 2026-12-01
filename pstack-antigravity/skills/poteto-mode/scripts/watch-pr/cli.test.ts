@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { type CliRuntime, main, parseArgs } from "./cli.ts";
 import { fakeReader, passingCheck } from "./fakes.test-helper.ts";
-import { renderJson, renderPretty } from "./render.ts";
+import { renderJson, renderPretty, sanitizeText } from "./render.ts";
 import type { GitHubReader, WatcherVerdict } from "./types.ts";
 import { parsePrNumber } from "./types.ts";
 
@@ -150,6 +150,49 @@ describe("rendering", () => {
     expect(rendered).toContain(
       "| [#1](https://github.com/owner/repo/pull/1) | \u2014 | \u2014 | ✅ merged |"
     );
+  });
+
+  it("strips ANSI escape sequences and unsafe control chars while preserving safe whitespace", () => {
+    const title = "\x1b[31mfeat\x1b[0m: \x1b]8;;https://evil.test\x07spoof\x1b]8;;\x07\x00\x07\r\n\tok";
+    expect(sanitizeText(title)).toBe("feat: spoof\n\tok");
+    expect(sanitizeText(title, { singleLine: true })).toBe("feat: spoof \tok");
+    expect(sanitizeText("\x9b31mC1\x9b0m\x7f\x85clean")).toBe("C1clean");
+  });
+
+  it("sanitizes ANSI and control characters in review threads and failing checks", () => {
+    const reviewBlocker = {
+      schemaVersion: 1,
+      sequence: 2,
+      observedAt: "2026-07-26T00:00:00.000Z",
+      mode: "single",
+      kind: "BLOCKER",
+      terminal: true,
+      exitCode: 3,
+      blocker: {
+        kind: "review-threads",
+        pr: context,
+        threads: [
+          {
+            id: "T_1\x1b[31m",
+            isBugbot: false,
+            bugbotReviewPasses: 0,
+            firstComment: {
+              authorLogin: "evil\x1b[32muser\x07",
+              path: "src/\x1b]0;title\x07app.ts\r",
+              line: 12,
+              body: "\x1b[31mFix\x1b[0m \x00now\rFAKE\nsecond line",
+              createdAt: "now",
+            },
+          },
+        ],
+      },
+    } satisfies WatcherVerdict;
+    const rendered = renderPretty(reviewBlocker);
+    expect(rendered).not.toContain("\x1b");
+    expect(rendered).not.toContain("\x07");
+    expect(rendered).not.toContain("\x00");
+    expect(rendered).not.toContain("\r");
+    expect(rendered).toContain("T_1 src/app.ts 12 eviluser isBugBot=false bugbotReviewPasses=0 Fix nowFAKE");
   });
 });
 

@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 260" width="920" height="260" role="img" aria-labelledby="arch-light-title arch-light-desc">
+  <title id="arch-light-title">pstack-antigravity architecture diagram (light theme)</title>
+  <desc id="arch-light-desc">Left-to-right flow from Upstream cursor/plugins (pstack 0.15.50, cursor-team-kit, thermos) to Antigravity Plugin (71 skills, 22 playbooks, 5 agents or 1x mode, rules/AGENTS.md, SessionStart hook) to Execution Surfaces (Local App/CLI/IDE, Native Swarm and run_workflow, Remote Projects, Python SDK pstack-agy) to Shared Git Forges (GitHub gh and watch-pr, Cursor Origin origin pr and stack).</desc>
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    </style>
+    <clipPath id="card1-clip"><rect x="18" y="48" width="154" height="196" rx="10"/></clipPath>
+    <clipPath id="card2-clip"><rect x="200" y="48" width="190" height="196" rx="10"/></clipPath>
+    <clipPath id="card3-clip"><rect x="418" y="48" width="218" height="196" rx="10"/></clipPath>
+    <clipPath id="card4-clip"><rect x="664" y="48" width="238" height="196" rx="10"/></clipPath>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="919" height="259" rx="14" fill="url(#bg-light)" stroke="#cbd5e1" stroke-width="1"/>
+
+  <text x="20" y="30" class="sans" font-size="14" font-weight="700" fill="#0f172a">pstack-antigravity</text>
+  <rect x="156" y="15" width="102" height="20" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1"/>
+  <text x="207" y="29" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#3730a3">0.15.50-agy.2</text>
+  <text x="900" y="29" text-anchor="end" class="sans" font-size="11" fill="#475569">Dual-forge architecture for Google Antigravity</text>
+
+  <!-- Card 1: Upstream -->
+  <g>
+    <rect x="18" y="48" width="154" height="196" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="18" y="48" width="154" height="4" fill="#475569" clip-path="url(#card1-clip)"/>
+    <text x="30" y="69" class="sans" font-size="12" font-weight="700" fill="#0f172a">Upstream</text>
+    <text x="30" y="83" class="mono" font-size="10" fill="#475569">cursor/plugins</text>
+    <line x1="30" y1="91" x2="160" y2="91" stroke="#e2e8f0" stroke-width="1"/>
+
+    <rect x="30" y="102" width="130" height="28" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="95" y="120" text-anchor="middle" class="mono" font-size="10.5" fill="#0f172a">pstack 0.15.50</text>
+
+    <rect x="30" y="140" width="130" height="28" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="95" y="158" text-anchor="middle" class="mono" font-size="10.5" fill="#0f172a">cursor-team-kit</text>
+
+    <rect x="30" y="178" width="130" height="28" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="95" y="196" text-anchor="middle" class="mono" font-size="10.5" fill="#0f172a">thermos</text>
+
+    <text x="95" y="230" text-anchor="middle" class="sans" font-size="9.5" fill="#475569">MIT licensed sources</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <g>
+    <line x1="175" y1="146" x2="190" y2="146" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="189,141 197,146 189,151" fill="#4f46e5"/>
+  </g>
+
+  <!-- Card 2: Antigravity Plugin -->
+  <g>
+    <rect x="200" y="48" width="190" height="196" rx="10" fill="#f8fafc" stroke="#818cf8" stroke-width="1.2"/>
+    <rect x="200" y="48" width="190" height="4" fill="#4f46e5" clip-path="url(#card2-clip)"/>
+    <text x="212" y="69" class="sans" font-size="12" font-weight="700" fill="#0f172a">Antigravity Plugin</text>
+    <text x="212" y="83" class="mono" font-size="10" fill="#4338ca">pstack-antigravity</text>
+    <line x1="212" y1="91" x2="378" y2="91" stroke="#e0e7ff" stroke-width="1"/>
+
+    <rect x="212" y="99" width="166" height="23" rx="5" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="295" y="114.5" text-anchor="middle" class="mono" font-size="10.5" fill="#1e1b4b">71 skills</text>
+
+    <rect x="212" y="127" width="166" height="23" rx="5" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="295" y="142.5" text-anchor="middle" class="mono" font-size="10.5" fill="#1e1b4b">22 playbooks</text>
+
+    <rect x="212" y="155" width="166" height="23" rx="5" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="295" y="170.5" text-anchor="middle" class="mono" font-size="10.5" fill="#1e1b4b">5 agents / 1x mode</text>
+
+    <rect x="212" y="183" width="166" height="23" rx="5" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="295" y="198.5" text-anchor="middle" class="mono" font-size="10.5" fill="#1e1b4b">rules/AGENTS.md</text>
+
+    <rect x="212" y="211" width="166" height="23" rx="5" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="295" y="226.5" text-anchor="middle" class="mono" font-size="10.5" fill="#1e1b4b">SessionStart hook</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <g>
+    <line x1="393" y1="146" x2="408" y2="146" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="407,141 415,146 407,151" fill="#0284c7"/>
+  </g>
+
+  <!-- Card 3: Execution Surfaces -->
+  <g>
+    <rect x="418" y="48" width="218" height="196" rx="10" fill="#f8fafc" stroke="#38bdf8" stroke-width="1.2"/>
+    <rect x="418" y="48" width="218" height="4" fill="#0284c7" clip-path="url(#card3-clip)"/>
+    <text x="430" y="69" class="sans" font-size="12" font-weight="700" fill="#0f172a">Execution Surfaces</text>
+    <text x="430" y="83" class="mono" font-size="10" fill="#0369a1">Local + Cloud + SDK</text>
+    <line x1="430" y1="91" x2="624" y2="91" stroke="#e0f2fe" stroke-width="1"/>
+
+    <rect x="430" y="101" width="194" height="28" rx="6" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1"/>
+    <text x="527" y="119" text-anchor="middle" class="sans" font-size="11" font-weight="500" fill="#0c4a6e">Local App/CLI/IDE</text>
+
+    <rect x="430" y="136" width="194" height="28" rx="6" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1"/>
+    <text x="527" y="154" text-anchor="middle" class="sans" font-size="10.5" font-weight="500" fill="#0c4a6e">Native Swarm &amp; run_workflow</text>
+
+    <rect x="430" y="171" width="194" height="28" rx="6" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1"/>
+    <text x="527" y="189" text-anchor="middle" class="sans" font-size="11" font-weight="500" fill="#0c4a6e">Remote Projects</text>
+
+    <rect x="430" y="206" width="194" height="28" rx="6" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1"/>
+    <text x="527" y="224" text-anchor="middle" class="sans" font-size="10.5" font-weight="500" fill="#0c4a6e">Python SDK (pstack-agy)</text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <g>
+    <line x1="639" y1="146" x2="654" y2="146" stroke="#0d9488" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="653,141 661,146 653,151" fill="#0d9488"/>
+  </g>
+
+  <!-- Card 4: Shared Git Forges -->
+  <g>
+    <rect x="664" y="48" width="238" height="196" rx="10" fill="#f8fafc" stroke="#14b8a6" stroke-width="1.2"/>
+    <rect x="664" y="48" width="238" height="4" fill="#0d9488" clip-path="url(#card4-clip)"/>
+    <text x="676" y="69" class="sans" font-size="12" font-weight="700" fill="#0f172a">Shared Git Forges</text>
+    <text x="676" y="83" class="mono" font-size="10" fill="#0f766e">Auto-detected by git remote</text>
+    <line x1="676" y1="91" x2="890" y2="91" stroke="#ccfbf1" stroke-width="1"/>
+
+    <rect x="676" y="102" width="214" height="50" rx="7" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+    <text x="783" y="123" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#134e4a">GitHub (gh + watch-pr)</text>
+    <text x="783" y="140" text-anchor="middle" class="mono" font-size="9.5" fill="#0f766e">github.com (default)</text>
+
+    <rect x="676" y="164" width="214" height="50" rx="7" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+    <text x="783" y="185" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#134e4a">Cursor Origin (origin pr/stack)</text>
+    <text x="783" y="202" text-anchor="middle" class="mono" font-size="9.5" fill="#0f766e">origin.cursor.com (optional)</text>
+
+    <text x="783" y="232" text-anchor="middle" class="mono" font-size="9" fill="#475569">decisions.tsv | .pstack/resume.md</text>
+  </g>
+</svg>

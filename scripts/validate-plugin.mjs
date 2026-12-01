@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PLUGIN_ROOT = resolve(__dirname, "..", "pstack-antigravity");
+const REPO_ROOT = resolve(__dirname, "..");
+const PLUGIN_ROOT = resolve(REPO_ROOT, "pstack-antigravity");
 
+const MAX_CONTEXT_BYTES = 24000;
 const ALLOWED_MANIFEST_FIELDS = new Set([
   "name",
   "displayName",
@@ -30,8 +32,36 @@ const ALLOWED_HOOK_EVENTS = new Set([
 ]);
 const ALLOWED_AGENT_MODELS = new Set(["inherit", "pro", "flash", "flash_lite"]);
 
+const REQUIRED_NON_EMPTY_REFERENCES = [
+  "pstack-antigravity/skills/no-comments/references/comment-sicko.md",
+  "pstack-antigravity/skills/thermos/references/thermo-nuclear-review-subagent.md",
+];
+
+const REQUIRED_EXECUTABLES = [
+  "scripts/install-plugin.sh",
+  "scripts/sync-from-upstream.mjs",
+  "scripts/validate-plugin.mjs",
+  "pstack-antigravity/hooks/session-start.mjs",
+  "pstack-antigravity/scripts/origin-cli.sh",
+  "pstack-antigravity/scripts/configure-models.mjs",
+  "pstack-antigravity/scripts/remote-dispatch.sh",
+  "pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr",
+  "pstack-antigravity/skills/poteto-mode/scripts/worktree-audit.sh",
+  "pstack-antigravity/skills/show-me-your-work/scripts/log.sh",
+];
+
+const DOC_FILES_TO_CHECK = [
+  "README.md",
+  "pstack-antigravity/README.md",
+  "NOTICE.md",
+  "SYNC-LOG.md",
+  "docs/architecture.md",
+  "docs/cross-harness-interop.md",
+  "sdk-orchestrator/README.md",
+];
+
 const errors = [];
-const stats = { skills: 0, agents: 0, playbooks: 0 };
+const stats = { skills: 0, agents: 0, playbooks: 0, linksChecked: 0 };
 
 function fail(msg) {
   errors.push(msg);
@@ -46,6 +76,78 @@ function parseFrontmatter(content) {
     if (kv) fm[kv[1]] = kv[2].trim();
   }
   return fm;
+}
+
+function stripCodeAndComments(markdown) {
+  return markdown
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/~~~[\s\S]*?~~~/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/`[^`\n]+`/g, "");
+}
+
+function extractRelativeTargets(markdown) {
+  const cleaned = stripCodeAndComments(markdown);
+  const targets = [];
+
+  const mdLinkRe = /!?\[[^\]]*\]\(([^)\r\n]+)\)/g;
+  let match;
+  while ((match = mdLinkRe.exec(cleaned)) !== null) {
+    let raw = match[1].trim();
+    if (raw.startsWith("<") && raw.endsWith(">")) {
+      raw = raw.slice(1, -1).trim();
+    } else {
+      raw = raw.split(/\s+/)[0];
+    }
+    if (raw) targets.push(raw);
+  }
+
+  const htmlSrcRe = /<(?:img|source)\b[^>]*?\b(?:src|srcset)=["']([^"']+)["']/gi;
+  while ((match = htmlSrcRe.exec(cleaned)) !== null) {
+    for (const candidate of match[1].split(",")) {
+      const token = candidate.trim().split(/\s+/)[0];
+      if (token) targets.push(token);
+    }
+  }
+
+  return targets;
+}
+
+function checkRelativeMarkdownLinks() {
+  const files = [...DOC_FILES_TO_CHECK];
+  const guideDir = join(REPO_ROOT, "docs/guide");
+  if (existsSync(guideDir)) {
+    for (const entry of readdirSync(guideDir).sort()) {
+      if (entry.endsWith(".md")) {
+        files.push(join("docs/guide", entry));
+      }
+    }
+  }
+
+  for (const relFile of files) {
+    const absFile = join(REPO_ROOT, relFile);
+    if (!existsSync(absFile)) continue;
+
+    const text = readFileSync(absFile, "utf8");
+    const targets = extractRelativeTargets(text);
+
+    for (const target of targets) {
+      if (/^(?:https?:|mailto:|tel:|data:|#|\/)/i.test(target)) continue;
+      let pathPart = target.split("#")[0].split("?")[0];
+      if (!pathPart) continue;
+      try {
+        pathPart = decodeURIComponent(pathPart);
+      } catch {
+      }
+      const resolved = resolve(dirname(absFile), pathPart);
+      stats.linksChecked++;
+      if (!existsSync(resolved)) {
+        fail(
+          `Broken relative link in ${relFile}: '${target}' -> missing '${relative(REPO_ROOT, resolved)}'`
+        );
+      }
+    }
+  }
 }
 
 const manifestPath = join(PLUGIN_ROOT, "plugin.json");
@@ -87,11 +189,11 @@ if (!existsSync(rulesPath)) {
   fail("Missing rules/AGENTS.md");
 } else {
   const bytes = statSync(rulesPath).size;
-  if (bytes > 24000) {
-    fail(`rules/AGENTS.md exceeds 24,000-byte Antigravity cap (${bytes} bytes)`);
+  if (bytes > MAX_CONTEXT_BYTES) {
+    fail(`rules/AGENTS.md exceeds ${MAX_CONTEXT_BYTES}-byte Antigravity cap (${bytes} bytes)`);
   }
   const text = readFileSync(rulesPath, "utf8");
-  if (text.startsWith("---\n")) {
+  if (text.startsWith("---\n") || text.startsWith("---\r\n")) {
     fail("rules/AGENTS.md must NOT contain YAML frontmatter");
   }
 }
@@ -114,8 +216,11 @@ if (existsSync(hooksPath)) {
       hookEventName: "SessionStart",
       cwd: PLUGIN_ROOT,
     });
+    const hookEnv = { ...process.env };
+    delete hookEnv.PSTACK_SESSION_HOOK;
     const out = execFileSync(process.execPath, ["./hooks/session-start.mjs"], {
       cwd: PLUGIN_ROOT,
+      env: hookEnv,
       input: samplePayload,
       encoding: "utf8",
       timeout: 4000,
@@ -162,6 +267,12 @@ if (!existsSync(skillsDir)) {
       fail(`Skill directory missing SKILL.md: skills/${entry}`);
       continue;
     }
+    const skillBytes = statSync(skillFile).size;
+    if (skillBytes > MAX_CONTEXT_BYTES) {
+      fail(
+        `Skill exceeds ${MAX_CONTEXT_BYTES}-byte Antigravity cap (${skillBytes} bytes): skills/${entry}/SKILL.md`
+      );
+    }
     const fm = parseFrontmatter(readFileSync(skillFile, "utf8"));
     if (!fm || !fm.name || !fm.description) {
       fail(`Skill missing valid YAML frontmatter (name + description): skills/${entry}/SKILL.md`);
@@ -170,6 +281,26 @@ if (!existsSync(skillsDir)) {
     stats.skills++;
   }
 }
+
+for (const relRef of REQUIRED_NON_EMPTY_REFERENCES) {
+  const absRef = join(REPO_ROOT, relRef);
+  if (!existsSync(absRef)) {
+    fail(`Missing required reference file: ${relRef}`);
+  } else if (readFileSync(absRef, "utf8").trim().length === 0) {
+    fail(`Required reference file is empty: ${relRef}`);
+  }
+}
+
+for (const relExec of REQUIRED_EXECUTABLES) {
+  const absExec = join(REPO_ROOT, relExec);
+  if (!existsSync(absExec)) {
+    fail(`Missing required executable script: ${relExec}`);
+  } else if ((statSync(absExec).mode & 0o111) === 0) {
+    fail(`Required script is not executable (+x): ${relExec}`);
+  }
+}
+
+checkRelativeMarkdownLinks();
 
 const playbooksDir = join(PLUGIN_ROOT, "skills/poteto-mode/playbooks");
 if (existsSync(playbooksDir)) {
@@ -183,5 +314,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Plugin validation PASSED: ${stats.skills} skills, ${stats.playbooks} playbooks, ${stats.agents} agents, valid plugin.json, rules/AGENTS.md, and SessionStart hook.`
+  `Plugin validation PASSED: ${stats.skills} skills, ${stats.playbooks} playbooks, ${stats.agents} agents, ${stats.linksChecked} doc links, valid plugin.json, rules/AGENTS.md, executable modes, and SessionStart hook.`
 );

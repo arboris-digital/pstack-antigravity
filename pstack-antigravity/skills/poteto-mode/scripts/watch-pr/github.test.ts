@@ -495,4 +495,28 @@ printf '%s\\n' '[{"number":42,"headRefName":"feature","baseRefName":"main","isCr
     }
   });
 
+  it("does not attach a fork child PR to a same-repo stack", () => {
+    const ordered = orderStack(context, [
+      { number: context.number, headRefName: "feature", baseRefName: "main", isCrossRepository: false },
+      { number: parsePrNumber(43), headRefName: "fork-child", baseRefName: "feature", isCrossRepository: true },
+    ]);
+    expect(ordered.map((item) => Number(item.number))).toEqual([42]);
+  });
+
+  it("isolates a fork PR even when its base branch matches a same-repo PR", () => {
+    const ordered = orderStack(context, [
+      { number: parsePrNumber(41), headRefName: "base-feature", baseRefName: "main", isCrossRepository: false },
+      { number: context.number, headRefName: "fork-work", baseRefName: "base-feature", isCrossRepository: true },
+    ]);
+    expect(ordered.map((item) => Number(item.number))).toEqual([42]);
+  });
+
+  it("terminates on a same-repo base/head cycle", () => {
+    const ordered = orderStack(context, [
+      { number: parsePrNumber(41), headRefName: "branch-a", baseRefName: "branch-b", isCrossRepository: false },
+      { number: context.number, headRefName: "branch-b", baseRefName: "branch-a", isCrossRepository: false },
+    ]);
+    expect(ordered.map((item) => Number(item.number))).toEqual([41, 42]);
+  });
+
 });

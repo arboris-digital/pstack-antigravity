@@ -676,21 +676,22 @@ export function orderStack(
   const byNumber = new Map(open.map((pr) => [pr.number, pr]));
   // A base ref belongs to this repository. A fork head with the same name
   // cannot be its parent, even when that name is the default branch.
-  const byHead = new Map(
-    open.filter((pr) => !pr.isCrossRepository).map((pr) => [pr.headRefName, pr])
-  );
+  const sameRepo = open.filter((pr) => !pr.isCrossRepository);
+  const byHead = new Map(sameRepo.map((pr) => [pr.headRefName, pr]));
   const children = new Map<string, T.OpenPullRequest[]>();
-  for (const pr of open)
+  for (const pr of sameRepo)
     children.set(pr.baseRefName, [...(children.get(pr.baseRefName) ?? []), pr]);
   for (const values of children.values())
     values.sort((a, b) => a.number - b.number);
   const start = byNumber.get(context.number);
-  if (start === undefined) return [context];
+  if (start === undefined || start.isCrossRepository) return [context];
   const down: T.OpenPullRequest[] = [];
+  const downSeen = new Set<T.PrNumber>([start.number]);
   let current = start;
   while (byHead.has(current.baseRefName)) {
     const parent = byHead.get(current.baseRefName);
-    if (parent === undefined) break;
+    if (parent === undefined || downSeen.has(parent.number)) break;
+    downSeen.add(parent.number);
     down.push(parent);
     current = parent;
   }

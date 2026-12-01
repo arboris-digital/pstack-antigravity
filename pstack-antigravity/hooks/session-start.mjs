@@ -58,7 +58,30 @@ function getGitRemoteText(cwd) {
   }
 }
 
+function isHookDisabledByEnv() {
+  const raw = process.env.PSTACK_SESSION_HOOK;
+  if (typeof raw !== "string") return false;
+  const normalized = raw.trim().toLowerCase();
+  return normalized === "off" || normalized === "0" || normalized === "false";
+}
+
+function isHookDisabledByConfig() {
+  const configBase = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  const configFile = join(configBase, "pstack", "antigravity-models.json");
+  try {
+    const parsed = JSON.parse(readFileSync(configFile, "utf8"));
+    return parsed?.sessionHook === false;
+  } catch {
+    return false;
+  }
+}
+
 function main() {
+  if (isHookDisabledByEnv() || isHookDisabledByConfig()) {
+    process.stdout.write("{}\n");
+    return;
+  }
+
   const input = readStdin();
   const cwd =
     input.cwd ||

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate plugin, tests, and hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate plugin structure and links
+        run: node scripts/validate-plugin.mjs
+
+      - name: Run plugin contract tests
+        run: node --test tests/plugin.test.mjs
+
+      - name: Run Python SDK orchestrator tests
+        run: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=sdk-orchestrator python3 -m unittest discover -s sdk-orchestrator/tests -v
+
+      - name: Syntax-check shell and Node scripts
+        run: |
+          bash -n scripts/*.sh pstack-antigravity/scripts/*.sh
+          node --check scripts/*.mjs pstack-antigravity/scripts/*.mjs pstack-antigravity/hooks/*.mjs tests/*.mjs
+
+      - name: Scan tracked files for secrets and personal paths
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require("node:child_process");
+          const { readFileSync } = require("node:fs");
+
+          const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+            .split("\0")
+            .filter((f) => f && f !== ".github/workflows/ci.yml");
+
+          const patterns = [
+            { name: "GitHub token", re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/ },
+            { name: "API secret key", re: /\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})\b/ },
+            { name: "Google API key", re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+            { name: "AWS access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
+            { name: "Slack token", re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/ },
+            { name: "Private key PEM", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
+            {
+              name: "Personal home path",
+              re: /(?:\/Users|\/home)\/(?!you\b|user\b|username\b|example\b|alice\b|bob\b|runner\b|me\b)[A-Za-z0-9._-]+\//,
+            },
+          ];
+
+          const hits = [];
+          for (const file of files) {
+            const buf = readFileSync(file);
+            if (buf.includes(0)) continue;
+            const lines = buf.toString("utf8").split(/\r?\n/);
+            lines.forEach((line, idx) => {
+              for (const { name, re } of patterns) {
+                if (re.test(line)) {
+                  hits.push(`${file}:${idx + 1} [${name}]`);
+                }
+              }
+            });
+          }
+
+          if (hits.length > 0) {
+            console.error("Secret/PII scan FAILED:");
+            for (const hit of hits) console.error(`  - ${hit}`);
+            process.exit(1);
+          }
+          console.log(`Secret/PII scan PASSED across ${files.length} tracked files.`);
+          EOF

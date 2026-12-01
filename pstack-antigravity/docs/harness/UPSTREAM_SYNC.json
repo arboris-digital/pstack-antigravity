@@ -1,8 +1,59 @@
 {
   "upstreamRepo": "https://github.com/cursor/plugins",
   "upstreamPath": "pstack",
-  "upstreamVersion": "0.15.46",
-  "syncedAt": "2026-11-22T15:30:10.676Z",
-  "copiedSkills": 58,
-  "preservedAdaptedSkills": 0
+  "upstreamVersion": "0.15.50",
+  "upstreamCommit": "7ad8405e0646cc8c3ead42ad60d93b4673567e56",
+  "syncedAt": "2026-12-01T20:37:51.010Z",
+  "copiedSkills": 57,
+  "preservedAdaptedSkills": 2,
+  "teamKitSkills": [
+    "fix-ci",
+    "fix-merge-conflicts",
+    "get-pr-comments",
+    "make-pr-easy-to-review",
+    "what-did-i-get-done"
+  ],
+  "thermosSkills": [
+    "thermos",
+    "thermo-nuclear-review",
+    "thermo-nuclear-code-quality-review"
+  ],
+  "thermosAgentRefs": [
+    "thermo-nuclear-review-subagent.md",
+    "thermo-nuclear-code-quality-review-subagent.md"
+  ],
+  "patchedLeafSkills": [
+    "poteto-mode/SKILL.md",
+    "poteto-help/SKILL.md",
+    "arena/SKILL.md",
+    "interrogate/SKILL.md",
+    "swarm/SKILL.md",
+    "recall/SKILL.md",
+    "show-me-your-work/SKILL.md",
+    "automate-me/SKILL.md",
+    "thermos/SKILL.md",
+    "poteto-mode/scripts/worktree-audit.sh"
+  ],
+  "carriedPatches": [
+    "watch-pr-fork-and-ansi",
+    "no-comments-review-category"
+  ],
+  "cursorLeakAudit": {
+    "~/.cursor/rules/": {
+      "matches": 0,
+      "files": 0
+    },
+    "agent-transcripts/": {
+      "matches": 5,
+      "files": 5
+    },
+    "cursor-team-kit": {
+      "matches": 8,
+      "files": 6
+    },
+    "AskQuestion": {
+      "matches": 3,
+      "files": 2
+    }
+  }
 }

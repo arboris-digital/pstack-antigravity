@@ -14,6 +14,7 @@ Use these commands before editing code so you and the agent agree on the real go
 | --- | --- | --- |
 | `/poteto-mode` | Default for any non-trivial engineering task | Matches a playbook, delegates edits to fresh subagents, enforces `/deslop`, `/no-comments`, and live verification |
 | `/in-your-own-words` | Before starting an ambiguous bug or feature | Plain restatement of your goal and problem without biasing hypotheses |
+| `/reframe` | You are starting an unfamiliar problem or want sharper domain terms | 8 to 12 ranked expert terms with verified references, analogies from neighboring fields, missing concerns, and a rewritten problem statement |
 | `/sharpen` | Before sending a high-stakes or complex prompt | A deeper prompt with concrete raw material, methods, and checks without running the task |
 | `/poteto-help` | When you need the right command, playbook, or setup fix | A short answer, one copy-pasteable prompt, and the source file link without starting work |
 
@@ -51,11 +52,19 @@ Run these skills to tighten code, check numbers, maintain trails, and land PRs o
 | --- | --- | --- |
 | `/tdd` | A bug or feature has a cheap local test path | Failing repro test committed before the fix |
 | `/deslop` | Before committing any branch diff | Removes defensive bloat, redundant wrappers, swallowed errors, dead branches, and style drift |
-| `/no-comments` | Before PR review | Spawns read-only `comment-sicko` to kill narration comments and bad lint or type suppressions |
+| `/no-comments` | Before PR review | Spawns read-only `comment-sicko` (or `research` with `skills/no-comments/references/comment-sicko.md` in `--no-custom-agents` mode) to kill narration comments and bad lint or type suppressions while preserving unverifiable external constraints marked `REVIEW` |
+| `/thermos` | You want combined security, bug, and code-quality review on a branch | Runs both thermo-nuclear review passes in parallel via `skills/thermos/references/` and returns one deduplicated findings report |
+| `/thermo-nuclear-review` | You want a deep branch audit for bugs, breakages, security holes, or feature-gate leaks | Prioritized, evidence-backed correctness, security, and devex findings scoped strictly to the diff |
+| `/thermo-nuclear-code-quality-review` | You want a strict maintainability and abstraction review on a diff | Concrete restructuring proposals targeting giant files, tangled conditionals, and redundant layers without changing behavior |
+| `/fix-ci` | Branch or PR checks are failing and need a direct path to green | Inspects failing checks and logs, applies the smallest fix one failure at a time, pushes, and repeats until green |
+| `/fix-merge-conflicts` | A branch has unresolved git merge conflicts | Resolves conflicts non-interactively, regenerates lockfiles, validates build and tests, and stages resolved files |
+| `/get-pr-comments` | You want an ordered action list from active PR feedback | Fetches review and discussion comments, groups them by severity and actionability, and lists open questions |
+| `/make-pr-easy-to-review` | A PR diff is noisy or hard for reviewers to navigate | Proposes commit cleanup before any history rewrite, tightens the PR description, and adds reviewer guidance without changing behavior |
+| `/what-did-i-get-done` | You need a concise status update for a date range | Summarizes authored non-merge commits over an exact date window into high-signal bullets |
 | `/unslop` | Before sharing docs, RFCs, or long replies | Strips AI vocabulary, hedging, filler, and formatting tells |
 | `/bro` | A technical explanation is too dense | Rewrites the last reply in plain everyday words |
 | `/benchmark-checklist` | Before reporting or acting on a speed, latency, or eval number | Audits methodology, limits, and confounders against real measurements |
-| `/origin-forge` | Opening, checking, restacking, or merging PRs | Reads `git remote get-url origin` and runs `gh` plus `watch-pr` on `github.com` repos or `origin pr` and `origin stack` on `origin.cursor.com` repos |
+| `/origin-forge` | Opening, checking, restacking, or merging PRs | Reads `git remote get-url origin` and runs `gh` plus `watch-pr` (with fork-PR isolation and ANSI sanitization per `cursor/plugins#1194`) on `github.com` repos or `origin pr` and `origin stack` on `origin.cursor.com` repos |
 | `/show-me-your-work` | Long, multi-phase, or overnight runs | Append-only `decisions.tsv` trail audited against the session transcript |
 | `/ketchup` | Returning after an autonomous or parallel run | Plain summary with inline visuals and every decision waiting on you |
 | `/ketchup-video` | You prefer a short visual catch-up after a long run | Subtitled slide video plus waiting decisions as text underneath |
@@ -76,7 +85,7 @@ Use these commands to fan out parallel work, dispatch cloud VMs, verify invarian
 | `/maintain-formal-verification-skill` | Syncing a formal model after covered code changes | Reconciles model drift versus real product bugs |
 | `/statechart` | Explaining user-visible states to product or design partners | TLA+-checked statechart showing the shortest path to each rule violation |
 | `/figure-it-out` | Large or cross-cutting work that no single playbook fits | Custom rigorous execution plan with verification gates |
-| `/reflect` | After a session surfaces repeatable workflow lessons | Proposed edits to your skills for your approval |
+| `/reflect` | After a session reveals repeatable workflow lessons | Proposed edits to your skills for your approval |
 | `/correct` | Agents keep making the same repo-specific mistake | Structural guardrail or rule edit so the mistake stops repeating |
 | `/automate-me` | Turning your own working habits into a personal skill | Personal mode skill drafted from your session transcripts |
 
@@ -102,6 +111,8 @@ The plugin defines five native Antigravity agents under `pstack-antigravity/agen
 | `pstack-verifier` | Spawned automatically for PR verification, `shipping`, and autopilot swarms | Independent read-only verifier that never wrote the code and emits `PASS`, `PASS+NOTES`, or `FAIL` with head SHA and real command output |
 | `pstack-designer` | Select as main agent (`agy --agent pstack-designer`) or run `/automate-goal` | Runs the five-phase Goal, Process, Tacit Knowledge, IDs, and Routines interview to ship new agents, skills, and schedules |
 | `comment-sicko` | Spawned automatically by `/no-comments` | Read-only auditor that flags narration comments and bad lint or type suppressions as `MUST KILL` |
+
+If you installed with `--no-custom-agents` (`google-antigravity/antigravity-cli#1890`), Antigravity omits those five custom agent files and routes workers to built-in `self` and `research` subagents at 1x standard Gemini quota instead of 4x custom agent quota. Both `/no-comments` and `/thermos` continue to work in 1x mode by reading their bundled rubrics from `skills/no-comments/references/comment-sicko.md` and `skills/thermos/references/`. To silence the `SessionStart` orientation hook as well, set `PSTACK_SESSION_HOOK=off` or add `"sessionHook": false` to `~/.config/pstack/antigravity-models.json`.
 
 ### How the 22 playbooks trigger under `/poteto-mode`
 
@@ -252,7 +263,7 @@ pstack-agy --workspace /path/to/repo autopilot \
 
 While PRs are open, `autopilot-stack` and `babysit` watch CI and review threads automatically according to `git remote get-url origin`:
 
-- On GitHub repositories, they run `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` and `gh`.
+- On GitHub repositories, they run `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` (hardened for cross-repository fork-PR isolation and ANSI escape sanitization per `cursor/plugins#1194`) and `gh`.
 - On Cursor Origin repositories, they run `origin pr checks <pr> --watch` and `origin pr view <pr> --checks`.
 
 When you return in the morning, review status and audit the trail:
@@ -331,7 +342,7 @@ pstack-agy --workspace /path/to/repo webhook \
 
 ## Common pitfalls in Antigravity and how to fix them
 
-Watch for these five failure modes and apply the exact fix shown below.
+Watch for these seven failure modes and apply the exact fix shown below.
 
 ### Giving a duration instead of a checkable finish predicate
 
@@ -362,3 +373,15 @@ Watch for these five failure modes and apply the exact fix shown below.
 **Symptom.** `/interrogate` returns "no verified findings" on an architecture markdown document because adversaries must prove every claim by running a command.
 
 **Fix.** Use `/architect`, `/arena`, and the `prototype` playbook while the design is still open. Save `/interrogate` for runnable branch diffs, working prototypes, or reproduction scripts where adversaries can execute commands and prove real failures.
+
+### Exceeding Antigravity's `update_steps` 12-item cap or the 24,000-byte skill cap
+
+**Symptom.** A long multi-phase plan overflows `update_steps`, or a newly authored skill fails validation or loads truncated because its `SKILL.md` file exceeds 24,000 bytes.
+
+**Fix.** Keep `update_steps` at 12 items or fewer and track detailed phase checklists in `todo.md` or `.pstack/plans/<slug>.md`. Keep every `SKILL.md` and `rules/AGENTS.md` under 24,000 bytes by splitting long feature maps and subagent rubrics into `references/`, and check your plugin changes with `node scripts/validate-plugin.mjs` and `node --test tests/plugin.test.mjs` (the same suite run by [.github/workflows/ci.yml](../../.github/workflows/ci.yml)).
+
+### Burning 4x Gemini quota on custom plugin agents during high-volume loops
+
+**Symptom.** Heavy parallel runs or long autopilot queues exhaust Gemini quota faster than expected because custom plugin agents in `agents/*.md` count at 4x quota (`google-antigravity/antigravity-cli#1890`).
+
+**Fix.** Reinstall in 1x quota-saver mode with `./scripts/install-plugin.sh --global --no-custom-agents` or `./scripts/install-plugin.sh --repo /path/to/app --no-custom-agents`. Omit `--symlink` because `--no-custom-agents` requires a copied install. Antigravity then routes workers to built-in `self` and `research` subagents at 1x quota while `/no-comments` and `/thermos` read `skills/no-comments/references/comment-sicko.md` and `skills/thermos/references/`. If you also want to turn off the session orientation banner, set `PSTACK_SESSION_HOOK=off` or `"sessionHook": false` in `~/.config/pstack/antigravity-models.json`. See [NOTICE.md](../../NOTICE.md) and [SYNC-LOG.md](../../SYNC-LOG.md) for the exact bundled skills and carried fixes.
