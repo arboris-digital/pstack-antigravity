@@ -59,6 +59,10 @@ node scripts/validate-plugin.mjs
 
 ## Documentation
 
+- [Antigravity pstack User Guide](./docs/guide/README.md) (parity matrix, project setup, verification skills, command routing, and six end-to-end app workflows)
+  - [Part 1: Cursor vs. Antigravity Parity and Differences](./docs/guide/01-parity-and-differences.md)
+  - [Part 2: Project Setup, Cursor Origin, and Verification](./docs/guide/02-project-setup-and-verification.md)
+  - [Part 3: Commands, Playbooks, and End-to-End Workflows](./docs/guide/03-commands-and-workflows.md)
 - [Architecture & Full Cursor/Grok → Antigravity Mapping](./docs/architecture.md)
 - [Cross-Harness Interop Protocol (Grok Bot ↔ Cursor ↔ Antigravity)](./docs/cross-harness-interop.md)
 - [Antigravity Harness Reference](./pstack-antigravity/docs/harness/antigravity.md)
