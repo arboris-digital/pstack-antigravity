@@ -13,18 +13,12 @@ function readStdin() {
   }
 }
 
-function findOriginBinary() {
-  const home = homedir();
-  const candidates = [
-    join(home, ".local/bin/origin"),
-    "/usr/local/bin/origin",
-    "/opt/homebrew/bin/origin",
-  ];
-  for (const p of candidates) {
+function findBinary(name, extraCandidates = []) {
+  for (const p of extraCandidates) {
     if (existsSync(p)) return p;
   }
   try {
-    const resolved = execFileSync("which", ["origin"], {
+    const resolved = execFileSync("which", [name], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -34,7 +28,25 @@ function findOriginBinary() {
   return null;
 }
 
-function getGitRemotes(cwd) {
+function findOriginBinary() {
+  const home = homedir();
+  return findBinary("origin", [
+    join(home, ".local/bin/origin"),
+    "/usr/local/bin/origin",
+    "/opt/homebrew/bin/origin",
+  ]);
+}
+
+function getGitRemoteText(cwd) {
+  try {
+    const originUrl = execFileSync("git", ["-C", cwd, "remote", "get-url", "origin"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 1500,
+    }).trim();
+    if (originUrl) return originUrl;
+  } catch {
+  }
   try {
     return execFileSync("git", ["-C", cwd, "remote", "-v"], {
       encoding: "utf8",
@@ -55,20 +67,32 @@ function main() {
 
   const notes = [];
 
-  const originBin = findOriginBinary();
-  const remotes = getGitRemotes(cwd);
-  const hasOriginRemote = /origin\.cursor\.com/i.test(remotes);
+  const remoteText = getGitRemoteText(cwd);
+  const hasOriginRemote = /origin\.cursor\.com/i.test(remoteText);
+  const hasGitHubRemote = !hasOriginRemote && /github\.com/i.test(remoteText);
 
-  if (hasOriginRemote && originBin) {
-    notes.push(
-      `[pstack] Cursor Origin remote detected; Origin CLI available at ${originBin}. Prefer 'origin pr' / 'origin stack' over 'gh' for PR operations.`
-    );
-  } else if (hasOriginRemote && !originBin) {
-    notes.push(
-      `[pstack] Cursor Origin remote detected, but 'origin' CLI is not installed in this environment. Use skills/origin-forge/SKILL.md (scripts/origin-cli.sh ensure) to install and prompt user for 'origin auth login'.`
-    );
-  } else if (originBin) {
-    notes.push(`[pstack] Cursor Origin CLI detected at ${originBin}.`);
+  if (hasOriginRemote) {
+    const originBin = findOriginBinary();
+    if (originBin) {
+      notes.push(
+        `[pstack] Cursor Origin remote detected; Origin CLI available at ${originBin}. Use 'origin pr' / 'origin stack' for PR operations.`
+      );
+    } else {
+      notes.push(
+        `[pstack] Cursor Origin remote detected, but 'origin' CLI is not installed in this environment. Use skills/origin-forge/SKILL.md (scripts/origin-cli.sh ensure) to install and prompt user for 'origin auth login'.`
+      );
+    }
+  } else if (hasGitHubRemote) {
+    const ghBin = findBinary("gh", ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"]);
+    if (ghBin) {
+      notes.push(
+        `[pstack] GitHub remote detected; use 'gh pr' and watch-pr for PR operations.`
+      );
+    } else {
+      notes.push(
+        `[pstack] GitHub remote detected; install or authenticate 'gh' to use 'gh pr' and watch-pr for PR operations.`
+      );
+    }
   }
 
   const handoffPaths = [];

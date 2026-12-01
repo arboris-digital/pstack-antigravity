@@ -52,10 +52,9 @@ ${goal}
 
 ## Environment & Base Branch
 1. Check out base branch \`${branch}\` and verify \`git rev-parse HEAD\`.
-2. Ensure Cursor Origin CLI is ready if this repo uses an Origin remote (\`origin.cursor.com\`):
-   - Check \`command -v origin\` or \`~/.local/bin/origin\`.
-   - If missing inside this Remote Project VM, install it via \`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh\` and stop cleanly if \`origin auth login\` is required from the user.
-   - Use \`origin pr\` / \`origin stack\` for all PR operations when Origin resolves the repo; fall back to \`gh\` only on GitHub-only repos.
+2. Route PR operations automatically from \`git remote get-url origin\`:
+   - **GitHub (\`github.com\`):** Antigravity Remote Projects connect via GitHub OAuth out of the box — use \`gh pr\` and \`scripts/watch-pr/watch-pr\` with no extra forge CLI install required.
+   - **Cursor Origin (\`origin.cursor.com\`):** Check \`command -v origin\` or \`~/.local/bin/origin\`. If missing inside this Remote Project VM, install via \`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh\`, stop cleanly if \`origin auth login\` is required from the user, and use \`origin pr\` / \`origin stack\`.
 3. Keep an append-only decision log in \`decisions.tsv\` (format: ts, phase, decision, why, evidence, result) and push your branch after each verified unit so any Cursor, Grok Bot, or Antigravity session can pick up seamlessly.
 EOF
 

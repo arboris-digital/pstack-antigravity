@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib import error, request
 
 from pstack_orchestrator.config import OrchestratorConfig
@@ -60,8 +62,10 @@ class ConfigAndBridgeTests(unittest.TestCase):
         orch = PstackOrchestrator(cfg)
         doc = orch.doctor()
         self.assertTrue(doc["pluginManifestExists"])
+        self.assertIn("isGitHubRemote", doc["forge"])
         kickoff = orch.build_remote_kickoff("main", "Fix flaky auth test", verify_cmd="pytest")
         self.assertIn("worker.md before anything else.", kickoff)
+        self.assertIn("GitHub", kickoff)
         self.assertIn("origin auth login", kickoff)
         self.assertIn("pytest", kickoff)
 
@@ -70,6 +74,52 @@ class ConfigAndBridgeTests(unittest.TestCase):
             bridge = OriginBridge(Path(tmp))
             status = bridge.detect()
             self.assertFalse(status.is_origin_remote)
+            self.assertFalse(status.is_github_remote)
+
+    def test_detect_routes_github_remote_to_gh_even_with_authenticated_origin_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = OriginBridge(Path(tmp))
+            ok_proc = subprocess.CompletedProcess(args=["origin", "auth", "status"], returncode=0, stdout="", stderr="")
+            with (
+                mock.patch.object(OriginBridge, "find_origin_binary", return_value="/usr/local/bin/origin"),
+                mock.patch.object(OriginBridge, "find_gh_binary", return_value="/usr/local/bin/gh"),
+                mock.patch.object(bridge, "git_remote_url", return_value="https://github.com/org/repo.git"),
+                mock.patch.object(bridge, "_run", return_value=ok_proc),
+            ):
+                status = bridge.detect()
+            self.assertEqual(status.forge, "gh")
+            self.assertTrue(status.is_github_remote)
+            self.assertFalse(status.is_origin_remote)
+            self.assertTrue(status.authenticated)
+
+    def test_detect_routes_origin_remote_to_origin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = OriginBridge(Path(tmp))
+            ok_proc = subprocess.CompletedProcess(args=["origin", "auth", "status"], returncode=0, stdout="", stderr="")
+            with (
+                mock.patch.object(OriginBridge, "find_origin_binary", return_value="/usr/local/bin/origin"),
+                mock.patch.object(OriginBridge, "find_gh_binary", return_value="/usr/local/bin/gh"),
+                mock.patch.object(bridge, "git_remote_url", return_value="https://origin.cursor.com/org/repo.git"),
+                mock.patch.object(bridge, "_run", return_value=ok_proc),
+            ):
+                status = bridge.detect()
+            self.assertEqual(status.forge, "origin")
+            self.assertTrue(status.is_origin_remote)
+            self.assertFalse(status.is_github_remote)
+
+    def test_detect_falls_back_to_gh_when_origin_binary_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = OriginBridge(Path(tmp))
+            with (
+                mock.patch.object(OriginBridge, "find_origin_binary", return_value=None),
+                mock.patch.object(OriginBridge, "find_gh_binary", return_value="/usr/local/bin/gh"),
+                mock.patch.object(bridge, "git_remote_url", return_value=""),
+            ):
+                status = bridge.detect()
+            self.assertEqual(status.forge, "gh")
+            self.assertIsNone(status.origin_binary)
+            self.assertFalse(status.is_origin_remote)
+            self.assertFalse(status.is_github_remote)
 
 
 class WebhookServerTests(unittest.TestCase):

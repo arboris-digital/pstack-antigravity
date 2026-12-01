@@ -1,17 +1,26 @@
 # Set up pstack and build verification in Antigravity
 
-This guide walks through installing the `pstack` plugin in Google Antigravity, configuring model budgets and Cursor Origin, connecting the optional Python orchestrator, and building a project verification CLI before running parallel agents.
+This guide walks through installing the `pstack` plugin in Google Antigravity, configuring model budgets and your git forge (GitHub or Cursor Origin), connecting the optional Python orchestrator, and building a project verification CLI before running parallel agents.
 
 ## Install and configure the plugin once
 
-Start by cloning the repository to your workstation:
+Clone the repository from GitHub and install the plugin globally:
+
+```bash
+git clone https://github.com/arboris-digital/pstack-antigravity.git
+cd pstack-antigravity
+./scripts/install-plugin.sh --global --symlink
+```
+
+If you use Cursor Origin, clone from the Cursor Origin mirror instead:
 
 ```bash
 git clone https://origin.cursor.com/arboris-digital/pstack-antigravity.git
 cd pstack-antigravity
+./scripts/install-plugin.sh --global --symlink
 ```
 
-If you have not authenticated with Cursor Origin yet, install the CLI via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` and run `origin auth login` before cloning.
+If you have not authenticated with Cursor Origin yet and plan to clone the Cursor Origin mirror, install the CLI via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` and run `origin auth login` first. GitHub users never need to install `origin`.
 
 ### Choose global or per-repository installation
 
@@ -26,11 +35,11 @@ If you plan to change agent model tiers locally without modifying your `pstack-a
 ./scripts/install-plugin.sh --global
 ```
 
-Verify that Antigravity detects the plugin on your next turn. When you open a repository with a Cursor Origin remote or shared handoff files, the `SessionStart` hook in [session-start.mjs](../../pstack-antigravity/hooks/session-start.mjs) prints a one-line to three-line orientation note.
+Verify that Antigravity detects the plugin on your next turn. When you open a repository with a GitHub or Cursor Origin remote or shared handoff files, the `SessionStart` hook in [session-start.mjs](../../pstack-antigravity/hooks/session-start.mjs) prints a one-line to three-line orientation note.
 
 ### Run `/setup-pstack` to set budgets and model tiers
 
-Open Antigravity and type `/setup-pstack`. The skill inspects your current model configuration, Cursor Origin status, Antigravity CLI readiness, and available `swarm` models via `swarm(action="models", all=true)`. It then asks you to pick a reasoning and cost budget.
+Open Antigravity and type `/setup-pstack`. The skill inspects your current model configuration, git forge status (`gh` and optional `origin`), Antigravity CLI readiness, and available `swarm` models via `swarm(action="models", all=true)`. It then asks you to pick a reasoning and cost budget.
 
 The three presets defined in [configure-models.mjs](../../pstack-antigravity/scripts/configure-models.mjs) map each native agent and panel role to an Antigravity tier:
 
@@ -72,15 +81,47 @@ Cursor and Antigravity store their own plugin and model files in separate paths,
 | Model overrides | `~/.cursor/rules/pstack-models.mdc` | `~/.config/pstack/antigravity-models.json` |
 | Project verification skill | `.cursor/skills/verify-<app>/` | `.agents/skills/verify-<app>/` |
 
-Both tools read the same root `AGENTS.md`, `decisions.tsv`, `.pstack/` checkpoints, and Cursor Origin branches. See [the cross-tool handoff protocol](../cross-harness-interop.md) for the complete handoff contract.
+Both tools read the same root `AGENTS.md`, `decisions.tsv`, `.pstack/` checkpoints, and shared GitHub or Cursor Origin branches. See [the cross-tool handoff protocol](../cross-harness-interop.md) for the complete handoff contract.
 
-## Set up Cursor Origin locally and in Remote Project VMs
+## Set up your git forge locally and in Remote Project VMs
 
-Cursor Origin (`origin`) is the preferred git forge for `pstack` workflows whenever a repository points to `origin.cursor.com` or `origin` resolves the repo. The helper script [origin-cli.sh](../../pstack-antigravity/scripts/origin-cli.sh) searches `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, and `/opt/homebrew/bin/origin` so non-login shells find the binary reliably.
+`pstack` inspects `git remote get-url origin` and picks the forge automatically:
 
-### Configure Cursor Origin on your workstation
+- A remote pointing to `github.com` selects `gh` and the bundled `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` watcher. GitHub users never need to install Cursor Origin.
+- A remote pointing to `origin.cursor.com` selects `origin` (`origin pr` and `origin stack`).
 
-Run these commands from your repository to detect, install, and authenticate `origin`:
+Run [origin-cli.sh](../../pstack-antigravity/scripts/origin-cli.sh) from any repository to confirm which remote and forge `pstack` detects:
+
+```bash
+./pstack-antigravity/scripts/origin-cli.sh detect --repo /path/to/app
+```
+
+### Set up GitHub locally and in Remote Project VMs (default)
+
+GitHub works out of the box with zero Cursor Origin dependency.
+
+On your workstation, authenticate the GitHub CLI once and verify your login:
+
+```bash
+gh auth login
+gh auth status
+```
+
+Once `gh` is authenticated, `pstack` creates PRs with `gh pr create`, watches CI and review threads with `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr`, and merges stacks with `gh pr merge --squash`.
+
+In Antigravity Remote Project VMs, GitHub repositories connect through native OAuth automatically. You do not need to install extra forge binaries or credential helpers inside the VM. Before launching a Remote Project from the CLI, check that your local `agy` binary meets the `1.4.12` minimum version with [remote-dispatch.sh](../../pstack-antigravity/scripts/remote-dispatch.sh):
+
+```bash
+./pstack-antigravity/scripts/remote-dispatch.sh doctor
+```
+
+Treat every cloud VM as ephemeral. Push your working branch soon after starting, log each checkpoint in `decisions.tsv`, and push with `git push --force-with-lease` after every verified unit. If a VM resets overnight, a fresh session picks up from the pushed branch and decision trail without redoing finished work.
+
+### Set up Cursor Origin locally and in Remote Project VMs (optional)
+
+Complete this section only if you work on repositories hosted at `origin.cursor.com`. The helper script [origin-cli.sh](../../pstack-antigravity/scripts/origin-cli.sh) searches `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, and `/opt/homebrew/bin/origin` so non-login shells find the `origin` binary reliably.
+
+Run these commands on your workstation to detect, install, and authenticate `origin`:
 
 ```bash
 ./pstack-antigravity/scripts/origin-cli.sh detect --repo /path/to/app
@@ -98,25 +139,11 @@ To run any `origin` subcommand from a script or shell whose `PATH` omits `~/.loc
 ./pstack-antigravity/scripts/origin-cli.sh exec pr list --author "@me" --state all --json number,status,headRef
 ```
 
-When a repository is hosted only on GitHub and `origin` does not resolve it, `origin-cli.sh detect` sets `recommendedForge` to `gh` and `pstack` falls back to `gh` with a one-line note.
-
-### Bootstrap Cursor Origin inside a Remote Project VM
-
-Antigravity Remote Projects connect GitHub repositories via OAuth automatically, while Cursor Origin requires the `origin` binary and its git credential helper inside the cloud VM.
-
-Before launching a Remote Project from the CLI, check that your local `agy` binary meets the `1.4.12` minimum version with [remote-dispatch.sh](../../pstack-antigravity/scripts/remote-dispatch.sh):
-
-```bash
-./pstack-antigravity/scripts/remote-dispatch.sh doctor
-```
-
-Inside each fresh Remote Project VM, complete these three steps once:
+Inside each fresh Antigravity Remote Project VM working on an `origin.cursor.com` repository, complete these three steps once:
 
 1. Install the binary and verify auth with `./pstack-antigravity/scripts/origin-cli.sh ensure` (or `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` if you did not install the plugin in the repo).
 2. Run `origin auth login` in the VM terminal so `git push`, `git pull`, `origin pr`, and `origin stack` work without further prompts.
 3. Verify the remote with `./pstack-antigravity/scripts/origin-cli.sh detect`.
-
-Treat every cloud VM as ephemeral. Push your working branch soon after starting, log each checkpoint in `decisions.tsv`, and push with `git push --force-with-lease` after every verified unit. If the VM resets overnight, a fresh session picks up from the pushed branch and decision trail without redoing finished work.
 
 ## Connect the optional Antigravity Python SDK
 
@@ -133,12 +160,13 @@ pip install --upgrade pip
 pip install -e ./sdk-orchestrator
 ```
 
-Confirm that the SDK, `agy` CLI, plugin directory, and Cursor Origin CLI are ready:
+Confirm that the SDK, `agy` CLI, plugin directory, and your git forge CLI (`gh` or `origin`) are ready:
 
 ```bash
 pstack-agy doctor
-pstack-agy origin-status --list-prs
 ```
+
+On Cursor Origin repositories, you can also check PR status directly with `pstack-agy origin-status --list-prs`.
 
 Pass `--workspace <Path>` and `--plugin-root <Path>` before any subcommand when targeting another repository. If you route the SDK through Vertex AI instead of personal Google AI Pro or Ultra auth, add `--vertex --gcp-project <id> --gcp-location <loc>`.
 
@@ -220,7 +248,7 @@ Complete this checklist once per repository before alternating between Antigravi
 
 1. **Add a root `AGENTS.md`.** Document build, lint, typecheck, test, and architecture rules at the repo root. Antigravity, Cursor, Claude Code, and Codex all load it automatically.
 2. **Update `.gitignore` for local run state.** Ignore `decisions.tsv`, `.audit/`, `.pstack/resume.md`, and `.pstack/plans/` by default. Force-add `decisions.tsv` only when a PR reviewer needs the audit trail.
-3. **Point `origin` at Cursor Origin.** Confirm `git remote get-url origin` resolves `origin.cursor.com` and passes `./pstack-antigravity/scripts/origin-cli.sh detect`.
+3. **Verify your git remote and forge auth.** Confirm `git remote get-url origin` points to either `github.com` (verified with `gh auth status`) or `origin.cursor.com` (verified with `./pstack-antigravity/scripts/origin-cli.sh detect`).
 4. **Commit your shared `verify-<app>` skill.** Keep `.agents/skills/verify-<app>/` and its `.cursor/skills/verify-<app>` symlink checked in so local sessions and Remote Project VMs share one driver.
 5. **Vendor the plugin only when using Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` on repos that execute inside cloud VMs.
 

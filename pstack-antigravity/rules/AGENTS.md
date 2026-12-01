@@ -15,7 +15,7 @@ The user requires **full `/poteto-mode` and complete `pstack` execution by defau
    - Independent live/artifact verification -> `pstack-verifier` (`Model: "pro"` per `~/.config/pstack/antigravity-models.json`).
    - Comment & suppression audit -> `comment-sicko` (`Model: "flash"`).
    - Multi-model review/bakeoff panels -> `swarm` using the panels in `~/.config/pstack/antigravity-models.json`.
-3. **Required gates before reporting done:** Run `deslop`, `comment-sicko`, real artifact verification (`verify-<app>` / `pstack-verifier`), append evidence to `decisions.tsv` (`show-me-your-work`), and use Cursor Origin (`origin`) for branches and PRs.
+3. **Required gates before reporting done:** Run `deslop`, `comment-sicko`, real artifact verification (`verify-<app>` / `pstack-verifier`), append evidence to `decisions.tsv` (`show-me-your-work`), and use the repo's detected git forge (`gh` on `github.com`, `origin` on `origin.cursor.com`) for branches and PRs.
 4. **Prose & evidence discipline:** Restate the goal and smallest change first; cite only leaf principles whose `SKILL.md` you read this session and name the specific choice each shaped; attach concrete evidence or label (`measured`, `inferred`, `guess`) to every claim; write short declarative prose (`unslop`).
 
 ## 1. Tool & Primitive Mapping
@@ -59,20 +59,20 @@ The user requires **full `/poteto-mode` and complete `pstack` execution by defau
   - Mechanical / research / verification (`research`, `pstack-verifier`, `comment-sicko`): `flash` (or `pro` for subtle verification)
   - Review / design panels (`arena`, `interrogate`): distinct families via `swarm` models when available, else `pro` / `inherit`.
 
-## 4. Cursor Origin CLI (Preferred Git Forge)
+## 4. Dual-Forge Routing: GitHub (`gh`) & Cursor Origin (`origin`)
 
-Cursor Origin (`origin`) is the preferred git forge whenever the repository uses an Origin remote (`origin.cursor.com`) or `origin` resolves the repo. Always follow `skills/origin-forge/SKILL.md`:
+GitHub (`gh`) and Cursor Origin (`origin`) are equal first-class forges, selected automatically from the repository's git remote via `<plugin_root>/scripts/origin-cli.sh detect` (full reference: `skills/origin-forge/SKILL.md`):
 
-1. **Locate binary:** Check `command -v origin`, then `$HOME/.local/bin/origin`, then `/usr/local/bin/origin`. Never assume `~/.local/bin` is on `PATH` in non-login shells; prepend `export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"` or call `<plugin_root>/scripts/origin-cli.sh`.
-2. **In Remote Project VMs:** If `origin` is absent, run `<plugin_root>/scripts/origin-cli.sh ensure` (installs via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`) and pause cleanly for the user to run `origin auth login`. Never ask for, print, or store credentials.
-3. **PR & stack commands:** Use `origin pr create --status open`, `origin pr view <pr> --checks`, `origin pr checks <pr> --watch`, `origin pr list --author "@me" --state all --json number,status,headRef`, `origin pr edit <pr> --base <trunk>`, `origin pr thread reply <thread-id> <pr> --body-file <file>`, `origin pr merge <pr>`, and `origin stack restack`. Fall back to `gh` only when the repo is GitHub-hosted and Origin does not resolve it; record the fallback in one line.
+1. **GitHub repositories (`github.com` remote -> `gh`):** Use `gh pr create` (ready, never draft), `gh pr view`, `gh pr list`, `gh pr edit`, `gh pr merge`, and `scripts/watch-pr/watch-pr` for CI checks. GitHub-only users never need to install or configure `origin`.
+2. **Cursor Origin repositories (`origin.cursor.com` remote -> `origin`):** Locate `origin` via `command -v origin`, `$HOME/.local/bin/origin`, or `/usr/local/bin/origin` (prepend `export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"` or call `<plugin_root>/scripts/origin-cli.sh`). In Remote Project VMs where `origin` is absent, run `<plugin_root>/scripts/origin-cli.sh ensure` and pause cleanly for the user to run `origin auth login` (never ask for, print, or store credentials). Use `origin pr create --status open`, `origin pr view <pr> --checks`, `origin pr checks <pr> --watch`, `origin pr list --author "@me" --state all --json number,status,headRef`, `origin pr edit <pr> --base <trunk>`, `origin pr thread reply <thread-id> <pr> --body-file <file>`, `origin pr merge <pr>`, and `origin stack restack`.
+3. **Never cross-route:** A `github.com` remote always resolves to `gh` even if `origin` CLI is installed locally; an `origin.cursor.com` remote always resolves to `origin`.
 
 ## 5. Cross-Harness Interop (Grok Bot ↔ Cursor ↔ Antigravity)
 
 Keep project workflow artifacts harness-agnostic so you can alternate between Grok Bot, Cursor, and Antigravity on the same repository and branch without losing context:
 
 - **Decision trail:** `decisions.tsv` (or `.audit/<task-slug>.tsv`), append-only TSV owned by `/show-me-your-work`.
-- **Pause / handoff checkpoint:** `.pstack/resume.md` (or `/tmp/<slug>-resume.md` for local compaction) + `wip:` commit on the branch pushed to Cursor Origin.
+- **Pause / handoff checkpoint:** `.pstack/resume.md` (or `/tmp/<slug>-resume.md` for local compaction) + `wip:` commit pushed to the active remote (GitHub or Cursor Origin).
 - **Multi-phase plans:** `.pstack/plans/<slug>.md` (deleted once landed, per `multi-phase-plan.md`).
 - **Project verification skills (`verify-<app>`):** Write canonical files in `.agents/skills/verify-<app>/` and symlink/mirror to `.cursor/skills/verify-<app>/` when `.cursor/` exists so Cursor, Grok Bot, and Antigravity all share the same CLI lever and `references/features/` feature map.
 - **Transcripts:** In Antigravity, this conversation's transcript is at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (start compact; use `transcript_full.jsonl` only for truncated lines). For `/recall`, `/session-pickup`, and `/automate-me`, inspect both Antigravity transcripts (`~/.gemini/antigravity/brain/*/`) and Cursor transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`) when accessible.

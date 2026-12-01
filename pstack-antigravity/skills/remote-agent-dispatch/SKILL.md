@@ -33,7 +33,7 @@ Verify:
 
 ## 3. Generate a Standardized Remote Agent Kickoff
 
-Always generate kickoffs with `worker.md` on line 1, the exact base branch, Cursor Origin bootstrap instructions, and the verification predicate:
+Always generate kickoffs with `worker.md` on line 1, the exact base branch, dual-forge setup instructions (GitHub `gh` or Cursor Origin `origin`), and the verification predicate:
 
 ```bash
 <plugin_root>/scripts/remote-dispatch.sh kickoff \
@@ -42,14 +42,16 @@ Always generate kickoffs with `worker.md` on line 1, the exact base branch, Curs
   --verify "<exact verification command>"
 ```
 
-## 4. Cursor Origin Inside a Remote Project VM
+## 4. Git Forges Inside a Remote Project VM (GitHub & Cursor Origin)
 
-Antigravity Remote Projects connect GitHub repos via OAuth out of the box, while **Cursor Origin** (`origin.cursor.com`) requires the Origin CLI inside the cloud VM:
+Both forges work seamlessly in Remote Project VMs:
 
-1. In the Remote Project VM, run `<plugin_root>/scripts/origin-cli.sh ensure` (or `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`).
-2. Pause and ask the user to complete `origin auth login` once in that VM (this configures Origin's git credential helper so `git push`, `git pull`, `origin pr`, and `origin stack` work automatically).
-3. Clone or add the Origin remote (`git remote add origin https://origin.cursor.com/<owner>/<repo>.git` or SSH via `origin ssh-key add`).
-4. Treat the VM as ephemeral ("Assume the VM dies"): push your branch early, log each checkpoint to `decisions.tsv`, and push after every verified unit.
+- **GitHub repositories (`github.com`):** Antigravity Remote Projects connect GitHub repos via OAuth out of the box. Use `gh pr` and `scripts/watch-pr/watch-pr` directly with no extra CLI install needed.
+- **Cursor Origin repositories (`origin.cursor.com`):** Bootstrap the Origin CLI inside the cloud VM:
+  1. Run `<plugin_root>/scripts/origin-cli.sh ensure` (or `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`).
+  2. Pause and ask the user to complete `origin auth login` once in that VM (this configures Origin's git credential helper so `git push`, `git pull`, `origin pr`, and `origin stack` work automatically).
+  3. Clone or add the Origin remote (`git remote add origin https://origin.cursor.com/<owner>/<repo>.git` or SSH via `origin ssh-key add`).
+- **Assume the VM dies:** Push your branch early to the active forge (GitHub or Origin), log each checkpoint to `decisions.tsv`, and push after every verified unit.
 
 ## 5. Launching
 

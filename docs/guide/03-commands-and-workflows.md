@@ -45,7 +45,7 @@ When a design is large or contested, combine `/architect` with `/arena` across f
 
 ### Build, clean, verify, and ship
 
-Run these skills to tighten code, check numbers, maintain trails, and land PRs on Cursor Origin:
+Run these skills to tighten code, check numbers, maintain trails, and land PRs on GitHub or Cursor Origin:
 
 | Command | When to use it | What it produces |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Run these skills to tighten code, check numbers, maintain trails, and land PRs o
 | `/unslop` | Before sharing docs, RFCs, or long replies | Strips AI vocabulary, hedging, filler, and formatting tells |
 | `/bro` | A technical explanation is too dense | Rewrites the last reply in plain everyday words |
 | `/benchmark-checklist` | Before reporting or acting on a speed, latency, or eval number | Audits methodology, limits, and confounders against real measurements |
-| `/origin-forge` | Opening, checking, restacking, or merging PRs | Runs `origin pr` and `origin stack` with clean `gh` fallback on GitHub-only repos |
+| `/origin-forge` | Opening, checking, restacking, or merging PRs | Reads `git remote get-url origin` and runs `gh` plus `watch-pr` on `github.com` repos or `origin pr` and `origin stack` on `origin.cursor.com` repos |
 | `/show-me-your-work` | Long, multi-phase, or overnight runs | Append-only `decisions.tsv` trail audited against the session transcript |
 | `/ketchup` | Returning after an autonomous or parallel run | Plain summary with inline visuals and every decision waiting on you |
 | `/ketchup-video` | You prefer a short visual catch-up after a long run | Subtitled slide video plus waiting decisions as text underneath |
@@ -169,7 +169,7 @@ Confirm or correct the agent's restatement. Then send Step 2:
 /poteto-mode Reproduce and fix the billing filter reload bug. Verify the fix
 live with our verify-<app> skill (or the browser subagent if no CLI exists yet),
 commit the failing test before the fix, run /deslop and /no-comments, and open
-a ready PR on Cursor Origin.
+a ready PR.
 ```
 
 What happens next:
@@ -178,9 +178,9 @@ What happens next:
 2. It binary-searches the root cause using runtime logs and `/why` for regression history.
 3. A fresh `poteto-agent` commits a failing repro test via `/tdd`, then commits the smallest fix on top.
 4. Before pushing, it runs `/deslop` to strip extra defensive code and `/no-comments` (`comment-sicko`) to remove narration comments.
-5. It opens a ready PR with `origin pr create --status open`, using a `fix(<scope>): <subject>` title and a 40-line-max body covering `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, and `Verification`.
+5. It reads `git remote get-url origin` and opens a ready PR with `gh pr create` on GitHub repositories or `origin pr create --status open` on Cursor Origin repositories. Both use a `fix(<scope>): <subject>` title and a 40-line-max body covering `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, and `Verification`.
 
-**Expected output.** You get verbatim failing-then-passing reproduction output, a clean diff with the failing test committed before the fix, and a ready Cursor Origin PR URL.
+**Expected output.** You get verbatim failing-then-passing reproduction output, a clean diff with the failing test committed before the fix, and a ready GitHub or Cursor Origin PR URL.
 
 ### Workflow 3. Design and ship a new subsystem or service boundary
 
@@ -206,13 +206,13 @@ What happens next:
 2. `/technical-writing` produces a concrete caller tutorial that exposes awkward API names before implementation starts.
 3. `/arena` fans out competing architecture sketches across isolated workspaces, runs a cross-vendor judge, picks one base, and grafts the best ideas from the other candidates.
 4. The [prototype.md](../../pstack-antigravity/skills/poteto-mode/playbooks/prototype.md) playbook renders two throwaway UI variants in a scratch directory and captures screenshots for comparison.
-5. `/teach` summarizes the recommended boundary and tradeoffs plainly. Once you approve, a fresh `poteto-agent` implements the design, `pstack-verifier` proves it live, and `origin pr create --status open` publishes the PR.
+5. `/teach` summarizes the recommended boundary and tradeoffs plainly. Once you approve, a fresh `poteto-agent` implements the design, `pstack-verifier` proves it live, and `gh pr create` (on GitHub) or `origin pr create --status open` (on Cursor Origin) publishes the PR.
 
 **Expected output.** You get a tutorial-first spec, a cross-judged architecture note, side-by-side prototype screenshots in a scratch directory, and a clean handoff ready for implementation.
 
-### Workflow 4. Run a multi-PR refactor and overnight autopilot on Cursor Origin and Remote Projects
+### Workflow 4. Run a multi-PR refactor and overnight autopilot on Remote Projects
 
-Use this workflow when a refactor spans multiple PRs and you want unattended overnight progress.
+Use this workflow when a refactor spans multiple PRs and you want unattended overnight progress on either GitHub or Cursor Origin.
 
 Step 1 prompt in Antigravity (plan only, no code):
 
@@ -226,9 +226,9 @@ checkboxes for each PR. Stop after writing the plan.
 Review `.pstack/plans/parser-migration.md`. For an interactive Antigravity run that stops at verified PRs without merging, send:
 
 ```text
-/poteto-mode Run autopilot-stack on .pstack/plans/parser-migration.md using
-Cursor Origin. Spawn an independent pstack-verifier swarm at each code-ready
-SHA and log every checkpoint to decisions.tsv.
+/poteto-mode Run autopilot-stack on .pstack/plans/parser-migration.md. Spawn an
+independent pstack-verifier swarm at each code-ready SHA and log every
+checkpoint to decisions.tsv.
 ```
 
 To run the same refactor on a Remote Project VM (laptop closed), generate a standardized kickoff and launch with [remote-dispatch.sh](../../pstack-antigravity/scripts/remote-dispatch.sh):
@@ -236,7 +236,7 @@ To run the same refactor on a Remote Project VM (laptop closed), generate a stan
 ```bash
 ./pstack-antigravity/scripts/remote-dispatch.sh kickoff \
 	--branch main \
-	--goal "Execute .pstack/plans/parser-migration.md using autopilot-stack on Cursor Origin." \
+	--goal "Execute .pstack/plans/parser-migration.md using autopilot-stack." \
 	--verify "npm test && ./.agents/skills/verify-app/control-app.mjs doctor"
 ./pstack-antigravity/scripts/remote-dispatch.sh launch --new-project
 ```
@@ -250,6 +250,11 @@ pstack-agy --workspace /path/to/repo autopilot \
 	--max-iterations 10
 ```
 
+While PRs are open, `autopilot-stack` and `babysit` watch CI and review threads automatically according to `git remote get-url origin`:
+
+- On GitHub repositories, they run `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` and `gh`.
+- On Cursor Origin repositories, they run `origin pr checks <pr> --watch` and `origin pr view <pr> --checks`.
+
 When you return in the morning, review status and audit the trail:
 
 ```text
@@ -260,13 +265,18 @@ When you return in the morning, review status and audit the trail:
 column -s$'\t' -t decisions.tsv
 ```
 
-Once every PR in the bottom contiguous run holds a `PASS` or `PASS+NOTES` verdict from `pstack-verifier`, land bottom-up with `/poteto-mode land the stack` ([shipping.md](../../pstack-antigravity/skills/poteto-mode/playbooks/shipping.md)). It runs `origin pr merge <pr>`, confirms the merge state with `origin pr view <pr> --checks`, retargets the next PR with `origin pr edit <pr> --base main`, checks `git patch-id` to see whether existing verdicts survive the rebase, and stops cleanly at the first unverified PR.
+Once every PR in the bottom contiguous run holds a `PASS` or `PASS+NOTES` verdict from `pstack-verifier`, land bottom-up with `/poteto-mode land the stack` ([shipping.md](../../pstack-antigravity/skills/poteto-mode/playbooks/shipping.md)):
 
-**Expected output.** You get green, independently verified PRs on Cursor Origin, an append-only `decisions.tsv` trail, and a concise `/ketchup` morning briefing.
+- On GitHub repositories, it merges with `gh pr merge <pr> --squash`, retargets the next PR with `gh pr edit <pr> --base main`, and tracks checks with `watch-pr`.
+- On Cursor Origin repositories, it merges with `origin pr merge <pr>`, confirms the merge state with `origin pr view <pr> --checks`, and retargets the next PR with `origin pr edit <pr> --base main`.
+
+On either forge, it checks `git patch-id` to see whether existing verdicts survive the rebase and stops cleanly at the first unverified PR.
+
+**Expected output.** You get green, independently verified PRs on GitHub or Cursor Origin, an append-only `decisions.tsv` trail, and a concise `/ketchup` morning briefing.
 
 ### Workflow 5. Alternate cleanly between Cursor, Grok Bot, and Antigravity
 
-Use this workflow when you start a task in Cursor, switch to Antigravity for a verification swarm or Remote Project, and return to Cursor or Grok Bot later.
+Use this workflow when you start a task in Cursor, switch to Antigravity for a verification swarm or Remote Project, and return to Cursor or Grok Bot later. It works identically over GitHub or Cursor Origin.
 
 1. Before switching away from Cursor or Antigravity, trigger a clean stop:
 
@@ -274,9 +284,9 @@ Use this workflow when you start a task in Cursor, switch to Antigravity for a v
 /poteto-mode pause safely
 ```
 
-The [pause-safely.md](../../pstack-antigravity/skills/poteto-mode/playbooks/pause-safely.md) playbook finishes the current atomic step, commits uncommitted edits as one `wip:` commit, writes `.pstack/resume.md` with intent, verified progress, and next steps, and appends a checkpoint to `decisions.tsv`. Because `pause-safely.md` does not push a brand-new branch on its own, push the branch to Cursor Origin if it is not pushed yet.
+The [pause-safely.md](../../pstack-antigravity/skills/poteto-mode/playbooks/pause-safely.md) playbook finishes the current atomic step, commits uncommitted edits as one `wip:` commit, writes `.pstack/resume.md` with intent, verified progress, and next steps, and appends a checkpoint to `decisions.tsv`. Because `pause-safely.md` does not push a brand-new branch on its own, push the branch to your shared GitHub or Cursor Origin remote if it is not pushed yet.
 
-2. Open the repository (or Remote Project) in Antigravity. The `SessionStart` hook in [session-start.mjs](../../pstack-antigravity/hooks/session-start.mjs) announces the Cursor Origin remote and flags `.pstack/resume.md` and `decisions.tsv`.
+2. Open the repository (or Remote Project) in Antigravity. The `SessionStart` hook in [session-start.mjs](../../pstack-antigravity/hooks/session-start.mjs) announces your git remote (`github.com` or `origin.cursor.com`) and flags `.pstack/resume.md` and `decisions.tsv`.
 3. Resume without repeating finished work:
 
 ```text
@@ -285,9 +295,9 @@ The [pause-safely.md](../../pstack-antigravity/skills/poteto-mode/playbooks/paus
 
 The [session-pickup.md](../../pstack-antigravity/skills/poteto-mode/playbooks/session-pickup.md) playbook reads `.pstack/resume.md`, `decisions.tsv`, recent transcripts, and `git log`, skips re-running finished steps, routes remaining work to the matching playbook, and verifies inherited claims against the real artifact before shipping.
 
-4. When handing back to Cursor or Grok Bot, run `/poteto-mode pause safely` again, push to Cursor Origin, and open the exact same branch or PR URL with the instruction to resume from `.pstack/resume.md` and `decisions.tsv`.
+4. When handing back to Cursor or Grok Bot, run `/poteto-mode pause safely` again, push to GitHub or Cursor Origin, and open the exact same branch or PR URL with the instruction to resume from `.pstack/resume.md` and `decisions.tsv`.
 
-**Expected output.** You avoid duplicated investigation, keep one continuous `decisions.tsv` log across tools, and carry every checkpoint on a single Cursor Origin branch.
+**Expected output.** You avoid duplicated investigation, keep one continuous `decisions.tsv` log across tools, and carry every checkpoint on a single GitHub or Cursor Origin branch.
 
 ### Workflow 6. Turn a recurring manual process into an automated Antigravity routine
 
@@ -335,11 +345,11 @@ Watch for these five failure modes and apply the exact fix shown below.
 
 **Fix.** Keep authoring and verification separate. Spawn a fresh `pstack-verifier` (or a verification `swarm`) against the code-ready commit SHA. Require `PASS` or `PASS+NOTES` backed by live command output or screenshots from `verify-<app>` before merging.
 
-### Assuming Remote Project VMs mount local plugin and Origin state
+### Assuming Remote Project VMs mount local plugin and Cursor Origin state
 
-**Symptom.** A Remote Project VM cannot find `/poteto-mode`, runs `gh` instead of `origin`, or fails on `git push` to `origin.cursor.com`.
+**Symptom.** A Remote Project VM cannot find `/poteto-mode`, or on an `origin.cursor.com` repository it fails on `git push` because `origin` is missing.
 
-**Fix.** Remote Project VMs do not read `~/.gemini/config/plugins/` or `~/.local/bin/origin`. Install the plugin into the repo with `./scripts/install-plugin.sh --repo /path/to/app`, run `./pstack-antigravity/scripts/origin-cli.sh ensure` inside the VM, and run `origin auth login` once per VM. See [02-project-setup-and-verification.md](02-project-setup-and-verification.md) for the full bootstrap steps.
+**Fix.** Remote Project VMs do not read `~/.gemini/config/plugins/` or `~/.local/bin/origin`. Install the plugin into the repository with `./scripts/install-plugin.sh --repo /path/to/app`. GitHub repositories connect via native OAuth automatically with no extra forge setup. On `origin.cursor.com` repositories, also run `./pstack-antigravity/scripts/origin-cli.sh ensure` and `origin auth login` once per VM. See [02-project-setup-and-verification.md](02-project-setup-and-verification.md) for the full bootstrap steps.
 
 ### Committing local model overrides from a symlinked global install
 

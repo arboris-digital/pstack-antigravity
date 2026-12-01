@@ -38,16 +38,26 @@ cmd_detect() {
 
   local remote_url=""
   local is_origin_remote="false"
+  local is_github_remote="false"
   if git -C "$repo" rev-parse --git-dir >/dev/null 2>&1; then
     remote_url="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
     if printf '%s' "$remote_url" | grep -qi 'origin\.cursor\.com'; then
       is_origin_remote="true"
     fi
+    if printf '%s' "$remote_url" | grep -qi 'github\.com'; then
+      is_github_remote="true"
+    fi
   fi
 
   local gh_available="false"
+  local gh_auth_status="not_installed"
   if command -v gh >/dev/null 2>&1; then
     gh_available="true"
+    if gh auth status >/dev/null 2>&1; then
+      gh_auth_status="authenticated"
+    else
+      gh_auth_status="unauthenticated_or_sandboxed"
+    fi
   fi
 
   local auth_status="unknown"
@@ -64,6 +74,8 @@ cmd_detect() {
   local recommended_forge="none"
   if [ "$is_origin_remote" = "true" ]; then
     recommended_forge="origin"
+  elif [ "$is_github_remote" = "true" ]; then
+    recommended_forge="gh"
   elif [ "$installed" = "true" ] && [ "$auth_status" = "authenticated" ]; then
     recommended_forge="origin"
   elif [ "$gh_available" = "true" ]; then
@@ -74,9 +86,11 @@ cmd_detect() {
   printf '  "installed": %s,\n' "$installed"
   printf '  "binary": "%s",\n' "$(json_escape "$bin")"
   printf '  "isOriginRemote": %s,\n' "$is_origin_remote"
+  printf '  "isGitHubRemote": %s,\n' "$is_github_remote"
   printf '  "remoteUrl": "%s",\n' "$(json_escape "$remote_url")"
   printf '  "authStatus": "%s",\n' "$(json_escape "$auth_status")"
   printf '  "ghAvailable": %s,\n' "$gh_available"
+  printf '  "ghAuthStatus": "%s",\n' "$(json_escape "$gh_auth_status")"
   printf '  "recommendedForge": "%s"\n' "$recommended_forge"
   printf '}\n'
 }

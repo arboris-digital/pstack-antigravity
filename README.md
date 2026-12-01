@@ -1,39 +1,65 @@
 # pstack for Google Antigravity
 
-A complete, Antigravity-native port of Lauren Tan's (`@poteto`) [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (`v0.15.46`) plus the workflows from her four guides on **pstack**, **Grok Bot**, and **Dr Eggbot v2** — engineered so you can seamlessly alternate between **Grok Bot**, **Cursor**, and **Google Antigravity** over **Cursor Origin** (`origin` CLI).
+This repository ports Lauren Tan's (`@poteto`) [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (`v0.15.46`) and her workflows for pstack, Grok Bot, and Dr Eggbot v2 to Google Antigravity.
 
-## What's Inside
+It works out of the box on GitHub repositories using `gh` and `watch-pr` with zero Cursor Origin dependency, and it also supports Cursor Origin (`origin`) when a repository remote points to `origin.cursor.com`. Shared repository artifacts let you alternate between Grok Bot, Cursor, and Google Antigravity on either GitHub or Cursor Origin.
 
-- **`pstack-antigravity/`** — Ready-to-install native Antigravity plugin:
-  - **62 skills**: all 58 upstream `pstack` skills (including `/poteto-mode` with all 22 playbooks, all 24 `principle-*` skills, `worker.md`, `watch-pr`, `worktree-audit.sh`, `docs/guide/`, and `automations/benny/`) + 4 Antigravity-native skills:
-    - `/origin-forge` — First-class **Cursor Origin CLI** (`origin pr`, `origin stack`) for local macOS/Linux (`~/.local/bin/origin`) and Antigravity Remote Project VMs.
-    - `/remote-agent-dispatch` — **Antigravity Remote Projects / Remote Agents** (`agy --remote-agent`) counterpart to Cursor Cloud Agents.
-    - `/automate-goal` — Full 5-phase port of Lauren's *"Automate Anything with Grok Bot"* & **Dr Eggbot v2** methodology.
-    - `/deslop` — Bundled replacement for Cursor-only `cursor-team-kit`'s `/deslop`.
-  - **5 native Antigravity agents (`agents/*.md`)**: `poteto-agent`, `comment-sicko`, `pstack-orchestrator` (Grok Bot / Cursor Project coordinator equivalent), `pstack-verifier` (independent live-proof verifier), and `pstack-designer` (Dr Eggbot v2 equivalent).
-  - **Always-on Harness Adapter (`rules/AGENTS.md`)** + **SessionStart hook (`hooks.json`)**: translates every Cursor/Grok primitive to Antigravity natively, detects Cursor Origin remotes & CLI, and flags cross-harness handoff state (`decisions.tsv`, `.pstack/resume.md`, `.pstack/plans/`).
-- **`sdk-orchestrator/`** — Python package (`pstack-agy`) built on the official [Antigravity Python SDK](https://github.com/google-antigravity/antigravity-sdk-python) (`google-antigravity`): persistent supervisor, closed-loop autopilot runner, Cursor Origin CLI bridge, Remote Project kickoff builder, and Tailscale-ready webhook server (replacing Grok Bot webhook routines).
-- **`scripts/`** — Reproducible tooling (`sync-from-upstream.mjs`, `validate-plugin.mjs`, `install-plugin.sh`).
+## What is inside
 
-## Quick Start
+- **`pstack-antigravity/`** contains the native Antigravity plugin:
+  - **62 skills.** Includes all 58 upstream `pstack` skills (`/poteto-mode` with 22 playbooks, 24 `principle-*` skills, `worker.md`, `scripts/watch-pr/watch-pr`, `worktree-audit.sh`, `docs/guide/`, and `automations/benny/`) plus 4 Antigravity-native skills:
+    - `/origin-forge` selects the git forge from `git remote get-url origin`. It uses `gh` and `watch-pr` on `github.com` remotes and `origin pr` and `origin stack` on `origin.cursor.com` remotes, locally and in Antigravity Remote Project VMs.
+    - `/remote-agent-dispatch` launches Antigravity Remote Projects (`agy --remote-agent`) as the counterpart to Cursor Cloud Agents.
+    - `/automate-goal` runs the five-phase workflow interview from "Automate Anything with Grok Bot" and Dr Eggbot v2.
+    - `/deslop` replaces Cursor-only `cursor-team-kit`'s `/deslop`.
+  - **5 native Antigravity agents (`agents/*.md`).** Defines `poteto-agent`, `comment-sicko`, `pstack-orchestrator`, `pstack-verifier`, and `pstack-designer`.
+  - **Always-on tool adapter (`rules/AGENTS.md`) and `SessionStart` hook (`hooks.json`).** Maps Cursor and Grok Bot tool calls to Antigravity tools, detects GitHub and Cursor Origin remotes, and flags shared handoff state (`decisions.tsv`, `.pstack/resume.md`, `.pstack/plans/`).
+- **`sdk-orchestrator/`** contains the optional Python package (`pstack-agy`) built on the [Antigravity Python SDK](https://github.com/google-antigravity/antigravity-sdk-python) (`google-antigravity`). It provides a persistent supervisor, a closed-loop autopilot runner, forge checks, a Remote Project kickoff builder, and a Tailscale webhook server.
+- **`scripts/`** contains repository maintenance scripts (`install-plugin.sh`, `sync-from-upstream.mjs`, `validate-plugin.mjs`).
 
-### 1. Install the Antigravity Plugin
+## Quick start
 
-Globally (all Antigravity workspaces):
+### 1. Clone and install the plugin
+
+Clone from GitHub and install globally for every local Antigravity workspace:
+
 ```bash
+git clone https://github.com/arboris-digital/pstack-antigravity.git
+cd pstack-antigravity
 ./scripts/install-plugin.sh --global --symlink
 ```
 
-Or per repository:
+If you use Cursor Origin, clone from the Cursor Origin mirror instead:
+
+```bash
+git clone https://origin.cursor.com/arboris-digital/pstack-antigravity.git
+cd pstack-antigravity
+./scripts/install-plugin.sh --global --symlink
+```
+
+To install into a single repository (required for Antigravity Remote Project VMs, which do not read `~/.gemini/config/plugins/`):
+
 ```bash
 ./scripts/install-plugin.sh --repo /path/to/your/project --symlink
 ```
 
-Then in Antigravity, run `/setup-pstack` to configure your model tier budget (`large` / `medium` / `small`) and verify Cursor Origin + Remote Projects.
+Open Antigravity and run `/setup-pstack` to pick your reasoning budget (`large`, `medium`, or `small`) and check your forge CLI and Remote Projects status.
 
-### 2. Connect the Antigravity Python SDK (Optional, for Persistent Orchestrator & Webhooks)
+### 2. Configure your git forge
 
-Requires Python 3.10+.
+Automatic forge selection reads `git remote get-url origin`:
+
+- A `github.com` remote selects `gh` and the bundled `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` watcher.
+- An `origin.cursor.com` remote selects `origin` (`origin pr` and `origin stack`).
+
+Follow the path that matches your repositories:
+
+- **GitHub (default, zero Cursor Origin dependency).** Run `gh auth login` once on your workstation. You never need to install `origin`. Antigravity Remote Projects connect GitHub repositories via native OAuth automatically.
+- **Cursor Origin (optional, for `origin.cursor.com` repositories).** Run `./pstack-antigravity/scripts/origin-cli.sh ensure` (or install via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`), then run `origin auth login`. Inside each fresh Antigravity Remote Project VM, run `./pstack-antigravity/scripts/origin-cli.sh ensure` and `origin auth login` once.
+
+### 3. Connect the Antigravity Python SDK (optional)
+
+Install `sdk-orchestrator` only if you want a persistent outer-loop supervisor or Tailscale webhook server. Requires Python 3.10 or newer.
 
 ```bash
 python3 -m venv .venv
@@ -43,12 +69,9 @@ pip install -e ./sdk-orchestrator
 pstack-agy doctor
 ```
 
-### 3. Authenticate Cursor Origin (Local & Remote Project VMs)
+## Keep up with upstream `pstack`
 
-- **Locally:** Run `./pstack-antigravity/scripts/origin-cli.sh ensure` (or install via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`), then run `origin auth login` once to sign in.
-- **In an Antigravity Remote Project VM:** Run `pstack-antigravity/scripts/origin-cli.sh ensure` (installs `origin` via `https://downloads.cursor.com/origin/install.sh`), then run `origin auth login` in that VM.
-
-## Keeping Up With Upstream `pstack`
+Run these commands from your `pstack-antigravity` checkout to pull updates from upstream and validate the plugin:
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/cursor/plugins.git /tmp/cursor-plugins
@@ -59,11 +82,11 @@ node scripts/validate-plugin.mjs
 
 ## Documentation
 
-- [Antigravity pstack User Guide](./docs/guide/README.md) (parity matrix, project setup, verification skills, command routing, and six end-to-end app workflows)
-  - [Part 1: Cursor vs. Antigravity Parity and Differences](./docs/guide/01-parity-and-differences.md)
-  - [Part 2: Project Setup, Cursor Origin, and Verification](./docs/guide/02-project-setup-and-verification.md)
-  - [Part 3: Commands, Playbooks, and End-to-End Workflows](./docs/guide/03-commands-and-workflows.md)
-- [Architecture & Full Cursor/Grok → Antigravity Mapping](./docs/architecture.md)
-- [Cross-Harness Interop Protocol (Grok Bot ↔ Cursor ↔ Antigravity)](./docs/cross-harness-interop.md)
-- [Antigravity Harness Reference](./pstack-antigravity/docs/harness/antigravity.md)
-- [SDK Orchestrator Guide](./sdk-orchestrator/README.md)
+- [Antigravity pstack user guide](./docs/guide/README.md)
+  - [Part 1: Cursor and Antigravity parity and differences](./docs/guide/01-parity-and-differences.md)
+  - [Part 2: Project setup, git forges, and verification](./docs/guide/02-project-setup-and-verification.md)
+  - [Part 3: Commands, playbooks, and end-to-end workflows](./docs/guide/03-commands-and-workflows.md)
+- [Architecture and tool mapping](./docs/architecture.md)
+- [Cross-tool handoff protocol for Grok Bot, Cursor, and Antigravity](./docs/cross-harness-interop.md)
+- [Antigravity adapter reference](./pstack-antigravity/docs/harness/antigravity.md)
+- [SDK orchestrator guide](./sdk-orchestrator/README.md)

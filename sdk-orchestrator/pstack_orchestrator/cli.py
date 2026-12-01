@@ -15,7 +15,7 @@ from .webhook_server import create_webhook_server, load_sender_key
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pstack-agy",
-        description="Antigravity Python SDK persistent coordinator, Cursor Origin bridge, and Tailscale webhook server for pstack.",
+        description="Antigravity Python SDK persistent coordinator, dual-forge GitHub/Cursor Origin bridge, and Tailscale webhook server for pstack.",
     )
     parser.add_argument(
         "--workspace",
@@ -39,9 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("doctor", help="Inspect SDK, agy CLI, Cursor Origin CLI, and plugin readiness (JSON).")
+    sub.add_parser("doctor", help="Inspect SDK, agy CLI, GitHub/Cursor Origin forge CLIs, and plugin readiness (JSON).")
 
-    p_origin = sub.add_parser("origin-status", help="Inspect Cursor Origin vs GitHub forge status and open PRs.")
+    p_origin = sub.add_parser("origin-status", help="Inspect GitHub vs Cursor Origin forge status and open PRs.")
     p_origin.add_argument("--list-prs", action="store_true", help="Also list your PRs from the active forge.")
 
     p_run = sub.add_parser("run", help="Run a single /poteto-mode orchestrated task via google-antigravity SDK.")
@@ -53,13 +53,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_auto.add_argument("--verify", required=True, help="Shell verification command (finish predicate).")
     p_auto.add_argument("--max-iterations", type=int, default=8, help="Max iterations before stopping (default: 8).")
 
-    p_baby = sub.add_parser("babysit", help="Babysit a PR on Cursor Origin (or GitHub fallback).")
+    p_baby = sub.add_parser("babysit", help="Babysit a PR on GitHub or Cursor Origin.")
     p_baby.add_argument("--pr", type=int, required=True, help="PR number.")
     p_baby.add_argument("--mode", choices=["check", "threads-only", "drive"], default="check")
 
     p_remote = sub.add_parser(
         "remote-kickoff",
-        help="Generate a standardized Antigravity Remote Project kickoff prompt with Cursor Origin bootstrap.",
+        help="Generate a standardized Antigravity Remote Project kickoff prompt for GitHub or Cursor Origin.",
     )
     p_remote.add_argument("--branch", default="main", help="Base branch to check out.")
     p_remote.add_argument("--goal", required=True, help="Goal for the Remote Agent.")
@@ -111,6 +111,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "ghBinary": status.gh_binary,
                 "remoteUrl": status.remote_url,
                 "isOriginRemote": status.is_origin_remote,
+                "isGitHubRemote": status.is_github_remote,
                 "originAuthenticated": status.authenticated,
             }
             if args.list_prs:

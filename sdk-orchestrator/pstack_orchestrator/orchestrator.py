@@ -212,6 +212,7 @@ class PstackOrchestrator:
                 "ghBinary": forge.gh_binary or "",
                 "remoteUrl": forge.remote_url,
                 "isOriginRemote": forge.is_origin_remote,
+                "isGitHubRemote": forge.is_github_remote,
                 "originAuthenticated": forge.authenticated,
             },
             "decisionLog": str(self.config.resolved_decision_log()),

@@ -18,7 +18,27 @@ class ForgeStatus:
     gh_binary: Optional[str]
     remote_url: str
     is_origin_remote: bool
+    is_github_remote: bool
     authenticated: Optional[bool]
+
+
+def resolve_forge(
+    *,
+    is_origin_remote: bool,
+    is_github_remote: bool,
+    origin_binary: Optional[str],
+    origin_authenticated: Optional[bool],
+    gh_binary: Optional[str],
+) -> ForgeKind:
+    if is_origin_remote:
+        return "origin"
+    if is_github_remote:
+        return "gh"
+    if origin_binary and origin_authenticated is True:
+        return "origin"
+    if gh_binary:
+        return "gh"
+    return "none"
 
 
 class OriginAuthRequiredError(RuntimeError):
@@ -87,7 +107,9 @@ class OriginBridge:
         origin_bin = self.find_origin_binary()
         gh_bin = self.find_gh_binary()
         remote_url = self.git_remote_url("origin")
-        is_origin_remote = "origin.cursor.com" in remote_url.lower()
+        remote_lower = remote_url.lower()
+        is_origin_remote = "origin.cursor.com" in remote_lower
+        is_github_remote = "github.com" in remote_lower
 
         authenticated: Optional[bool] = None
         if origin_bin:
@@ -97,15 +119,13 @@ class OriginBridge:
             except (PermissionError, OSError, subprocess.TimeoutExpired):
                 authenticated = None
 
-        forge: ForgeKind
-        if is_origin_remote:
-            forge = "origin"
-        elif origin_bin and authenticated is True:
-            forge = "origin"
-        elif gh_bin:
-            forge = "gh"
-        else:
-            forge = "none"
+        forge = resolve_forge(
+            is_origin_remote=is_origin_remote,
+            is_github_remote=is_github_remote,
+            origin_binary=origin_bin,
+            origin_authenticated=authenticated,
+            gh_binary=gh_bin,
+        )
 
         return ForgeStatus(
             forge=forge,
@@ -113,6 +133,7 @@ class OriginBridge:
             gh_binary=gh_bin,
             remote_url=remote_url,
             is_origin_remote=is_origin_remote,
+            is_github_remote=is_github_remote,
             authenticated=authenticated,
         )
 
