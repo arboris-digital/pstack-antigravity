@@ -4,7 +4,7 @@ This document is the Antigravity counterpart to `docs/harness/claude-code.md`. `
 
 ## 1. Philosophy Alignment
 
-Upstream `pstack` (Lauren Tan / `@poteto`, v0.15.46) is built on four pillars:
+Upstream `pstack` (Lauren Tan / `@poteto`, v0.15.50) is built on four pillars:
 1. **Closed-loop verification** ("Build the Lever", giving agents an agent-friendly CLI and feature map so they prove behavior on the real artifact).
 2. **Deep-first rigor before parallelism** (`/poteto-mode`, 22 playbooks, 24 principles, `/architect`, `/arena`, `/interrogate`, `/deslop`, `/no-comments`).
 3. **Clean context separation** (persistent coordinator owns the playbook, gates, and decision trail; fresh subagents/cloud workers execute isolated units).

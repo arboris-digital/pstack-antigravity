@@ -1,6 +1,6 @@
 # Architecture: Cursor / Grok Bot → Google Antigravity Mapping
 
-This port preserves 100% of upstream `cursor/plugins/pstack` (`v0.15.46`) and runs on **Google Antigravity** (Google AI Ultra personal account, Remote Projects, and the Antigravity Python SDK) with automatic dual-forge routing for **GitHub** (`gh` and `watch-pr`) and **Cursor Origin** (`origin pr` and `origin stack`).
+This port preserves 100% of upstream `cursor/plugins/pstack` (`v0.15.50`, plus curated MIT skills from `cursor-team-kit` and `thermos`) and runs on **Google Antigravity** (Google AI Ultra personal account, Remote Projects, and the Antigravity Python SDK) with automatic dual-forge routing for **GitHub** (`gh` and `watch-pr`) and **Cursor Origin** (`origin pr` and `origin stack`).
 
 ## 1. System Topology
 
