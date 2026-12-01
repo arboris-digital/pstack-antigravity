@@ -93,12 +93,18 @@ node scripts/validate-plugin.mjs
 
 ## Credits and upstream sources
 
+This repository is an unofficial community port and is not affiliated with or endorsed by Cursor, Google, xAI, or Lauren Tan.
+
 All `pstack` skills, playbooks, principles, and core workflow concepts originate from [Lauren Tan (`@poteto`)](https://x.com/poteto). The guide in [docs/guide/](./docs/guide/README.md) adapts her original `pstack` guide and articles for Google Antigravity.
 
-- [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License, preserved in [pstack-antigravity/LICENSE](./pstack-antigravity/LICENSE))
+- [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License, preserved in [LICENSE](./LICENSE) and [pstack-antigravity/LICENSE](./pstack-antigravity/LICENSE))
 - [Upstream pstack guide](https://github.com/cursor/plugins/tree/main/pstack/docs/guide)
 - [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065)
 - [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506)
 - [Automate Anything with Grok Bot](https://x.com/poteto/status/2123159537016533493)
 - [Dr Eggbot v2](https://x.com/poteto/status/2123159763626430464)
 - [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example)
+
+## License
+
+MIT License. See [LICENSE](./LICENSE) and [pstack-antigravity/LICENSE](./pstack-antigravity/LICENSE).
