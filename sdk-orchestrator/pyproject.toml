@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pstack-antigravity-orchestrator"
+version = "0.1.0"
+description = "Antigravity Python SDK persistent coordinator, Cursor Origin bridge, Remote Agent dispatcher, and Tailscale webhook server for pstack."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "google-antigravity>=0.1.0",
+]
+
+[project.scripts]
+pstack-agy = "pstack_orchestrator.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pstack_orchestrator*"]

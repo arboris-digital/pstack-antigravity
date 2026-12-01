@@ -1,0 +1,78 @@
+# pstack in Google Antigravity (Harness Adapter)
+
+Upstream `pstack` skills use Cursor and Grok Bot names. In Google Antigravity, translate every Cursor or Grok Bot primitive using the mappings below. Full reference: `docs/harness/antigravity.md` inside this plugin. Never pass a field or value an Antigravity tool schema rejects.
+
+## 0. Always-On `/poteto-mode` Mandate (Global Default)
+
+The user requires **full `/poteto-mode` and complete `pstack` execution by default** on every non-trivial coding, architecture, debugging, review, or migration task across all repositories (even if the user does not explicitly type `/poteto-mode` in the prompt).
+
+1. **Load `/poteto-mode` first (in small batches):** On the first turn of any non-trivial engineering task, read `<plugin_root>/skills/poteto-mode/SKILL.md` (where `<plugin_root>` is `~/.gemini/config/plugins/pstack` for global installs or `.agents/plugins/pstack` for workspace installs) and the relevant playbook (`playbooks/multi-phase-plan.md`, `playbooks/opening-a-pr.md`, `playbooks/bug-fix.md`, etc.), plus the leaf `principle-*.md` skills you actually apply. Keep every parent turn to **2–3 small, focused tool calls max** to avoid payload/context `HTTP 400 INVALID_ARGUMENT` errors.
+2. **Thin coordinator + real subagent delegation:** Do NOT write large multi-file implementations directly in the main chat. Keep the parent chat thin as the coordinator and delegate:
+   - Code authoring slices -> fresh `poteto-agent` subagents (`TypeName: "poteto-agent"`, `Model` from `~/.config/pstack/antigravity-models.json`, default `"inherit"`). Every subagent kickoff MUST start on line 1 with:
+     `Read <plugin_root>/skills/poteto-mode/worker.md before anything else.`
+     and include `<plugin_root>/skills/poteto-mode/SKILL.md`.
+   - Broad read-only audits -> `research` subagent.
+   - Independent live/artifact verification -> `pstack-verifier` (`Model: "pro"` per `~/.config/pstack/antigravity-models.json`).
+   - Comment & suppression audit -> `comment-sicko` (`Model: "flash"`).
+   - Multi-model review/bakeoff panels -> `swarm` using the panels in `~/.config/pstack/antigravity-models.json`.
+3. **Required gates before reporting done:** Run `deslop`, `comment-sicko`, real artifact verification (`verify-<app>` / `pstack-verifier`), append evidence to `decisions.tsv` (`show-me-your-work`), and use Cursor Origin (`origin`) for branches and PRs.
+4. **Prose & evidence discipline:** Restate the goal and smallest change first; cite only leaf principles whose `SKILL.md` you read this session and name the specific choice each shaped; attach concrete evidence or label (`measured`, `inferred`, `guess`) to every claim; write short declarative prose (`unslop`).
+
+## 1. Tool & Primitive Mapping
+
+| Upstream (`pstack` / Cursor / Grok Bot) | Google Antigravity Equivalent |
+| --- | --- |
+| `Task` (spawn single subagent) | `invoke_subagent` (`TypeName`, `Role`, `Prompt`, `Model`, `Workspace`). Runs in the background automatically and wakes you when done; never poll. |
+| `Task` fan-out / `/swarm` / multi-agent team | Native `swarm` (`action: "add"`, `tasks: [...]`, `workspace: "share"` or `"branch"`, optional `model` from `swarm(action="models")`) or `run_workflow` (Python `parallel` / `pipeline` / `phase` DAG). |
+| `AskQuestion` | `ask_question` (for multi-choice design/preference calls) or plain text for simple yes/no. Never ask inside a worker (`worker.md` rule). |
+| Open a todolist / TodoWrite | Maintain a concise task checklist in your artifact (`task.md` in `<Artifact Directory Path>`) or reply header and update it at each phase. |
+| Run another pstack skill (`/name` or **name** skill) | `read_file` on `<plugin_root>/skills/<name>/SKILL.md` and follow it. |
+| `Grep`, `Glob` | `run_command` with `rg` / `find` (or `read_file`). |
+| `/loop` (Cursor built-in wake loop) | `schedule` tool (`DurationSeconds` or `CronExpression`, `TimerCondition` for early wakeup on subagent/task messages) or `/schedule` / `/goal` slash commands, or `sdk-orchestrator` daemon for cross-session persistence. |
+| `control-ui` (`cursor-team-kit`) | Project-local `verify-<app>` CLI skill first (CDP / Playwright / simulator); otherwise Antigravity's built-in `browser` subagent (`TypeName: "browser"`, `Model: "flash"`). |
+| `control-cli` (`cursor-team-kit`) | Project-local `verify-<app>` CLI skill or isolated PTY / `run_command` harness. |
+| `/deslop` (`cursor-team-kit`) | Bundled `deslop` skill in this plugin (`skills/deslop/SKILL.md`). |
+| Grok Bot coordinator / Cursor Project coordinator | `pstack-orchestrator` agent, `/teamwork`, `/boost`, or `sdk-orchestrator` (`google-antigravity` Python SDK). |
+| Grok Bot webhook routines (`update_state`, `api2.cursor.sh/automations`, `SendToUser`) | See adapted `skills/make-bot-ui/SKILL.md` (Antigravity SDK webhook server + Tailscale) or `/schedule` for cron routines. |
+| Dr Eggbot / Dr Eggbot v2 | `pstack-designer` agent + `skills/automate-goal/SKILL.md`. |
+
+## 2. Subagents, Workspaces & Remote Agents
+
+| Upstream Field | Google Antigravity Mapping |
+| --- | --- |
+| `subagent_type: "poteto-agent"` | `invoke_subagent` with `TypeName: "poteto-agent"` (reads `poteto-mode/SKILL.md` and `worker.md` in full). |
+| `subagent_type: "comment-sicko"` | `invoke_subagent` with `TypeName: "comment-sicko"`. |
+| `subagent_type: generalPurpose` + `readonly: true` | `TypeName: "research"` (or `pstack-verifier` when live verification is needed). |
+| `subagent_type: generalPurpose` + `readonly: false` | `TypeName: "self"` (or `poteto-agent` inside `/poteto-mode` playbooks). |
+| `run_in_background: true` | Omit — `invoke_subagent` and `swarm` are always asynchronous. Stop calling tools when waiting. |
+| `resume` | Message the existing subagent with `send_message(Recipient=<conversationId>, Message=...)`, or spawn fresh per `poteto-mode`'s "Fresh subagents by default" rule. |
+| `environment: "cloud"` (Cursor Cloud Agent) | **Local / fast isolation:** `Workspace: "share"` (git worktree-like copy) or `"branch"` (isolated clone) on `invoke_subagent` / `swarm`.<br>**True cloud VM execution (Google AI Ultra):** use `skills/remote-agent-dispatch/SKILL.md` (`agy --remote-agent --new-project`, Antigravity Remote Projects, or `sdk-orchestrator`). |
+| `cloud_base_branch: <b>` | Instruct the worker/Remote Agent to check out `<b>` first and verify `git rev-parse HEAD` before starting. |
+| `file_attachments` | Stage images/files under `<Artifact Directory Path>/browser_sandbox/references/` for `browser` subagents, or pass absolute paths in `Prompt`. |
+
+## 3. Models & Multi-Model Panels
+
+- `invoke_subagent` accepts only `Model`: `"inherit"`, `"pro"`, `"flash"`, `"flash_lite"`. Never pass a Cursor slug (like `claude-opus-5-5-xhigh-fast`) to `invoke_subagent`.
+- `swarm(action="add")` accepts full model IDs returned by `swarm(action="models", all=true)`. For multi-model `/arena` or `/interrogate` panels and cross-vendor judging, query `swarm(action="models")` first and pin distinct model families across workers when entitled; otherwise use `invoke_subagent` (`pro` / `inherit` / `flash`) and state that cross-vendor diversity was unavailable.
+- User model overrides live in `~/.config/pstack/antigravity-models.json` (managed by `/setup-pstack` and `<plugin_root>/scripts/configure-models.mjs`). If absent, default to:
+  - Code / architecture / judgment / prose (`poteto-agent`, `pstack-orchestrator`): `inherit` (or `pro`)
+  - Mechanical / research / verification (`research`, `pstack-verifier`, `comment-sicko`): `flash` (or `pro` for subtle verification)
+  - Review / design panels (`arena`, `interrogate`): distinct families via `swarm` models when available, else `pro` / `inherit`.
+
+## 4. Cursor Origin CLI (Preferred Git Forge)
+
+Cursor Origin (`origin`) is the preferred git forge whenever the repository uses an Origin remote (`origin.cursor.com`) or `origin` resolves the repo. Always follow `skills/origin-forge/SKILL.md`:
+
+1. **Locate binary:** Check `command -v origin`, then `$HOME/.local/bin/origin`, then `/usr/local/bin/origin`. Never assume `~/.local/bin` is on `PATH` in non-login shells; prepend `export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"` or call `<plugin_root>/scripts/origin-cli.sh`.
+2. **In Remote Project VMs:** If `origin` is absent, run `<plugin_root>/scripts/origin-cli.sh ensure` (installs via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`) and pause cleanly for the user to run `origin auth login`. Never ask for, print, or store credentials.
+3. **PR & stack commands:** Use `origin pr create --status open`, `origin pr view <pr> --checks`, `origin pr checks <pr> --watch`, `origin pr list --author "@me" --state all --json number,status,headRef`, `origin pr edit <pr> --base <trunk>`, `origin pr thread reply <thread-id> <pr> --body-file <file>`, `origin pr merge <pr>`, and `origin stack restack`. Fall back to `gh` only when the repo is GitHub-hosted and Origin does not resolve it; record the fallback in one line.
+
+## 5. Cross-Harness Interop (Grok Bot ↔ Cursor ↔ Antigravity)
+
+Keep project workflow artifacts harness-agnostic so you can alternate between Grok Bot, Cursor, and Antigravity on the same repository and branch without losing context:
+
+- **Decision trail:** `decisions.tsv` (or `.audit/<task-slug>.tsv`), append-only TSV owned by `/show-me-your-work`.
+- **Pause / handoff checkpoint:** `.pstack/resume.md` (or `/tmp/<slug>-resume.md` for local compaction) + `wip:` commit on the branch pushed to Cursor Origin.
+- **Multi-phase plans:** `.pstack/plans/<slug>.md` (deleted once landed, per `multi-phase-plan.md`).
+- **Project verification skills (`verify-<app>`):** Write canonical files in `.agents/skills/verify-<app>/` and symlink/mirror to `.cursor/skills/verify-<app>/` when `.cursor/` exists so Cursor, Grok Bot, and Antigravity all share the same CLI lever and `references/features/` feature map.
+- **Transcripts:** In Antigravity, this conversation's transcript is at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (start compact; use `transcript_full.jsonl` only for truncated lines). For `/recall`, `/session-pickup`, and `/automate-me`, inspect both Antigravity transcripts (`~/.gemini/antigravity/brain/*/`) and Cursor transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`) when accessible.

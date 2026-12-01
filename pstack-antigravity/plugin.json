@@ -1,0 +1,18 @@
+{
+  "name": "pstack",
+  "displayName": "pstack for Antigravity",
+  "version": "0.15.46-agy.1",
+  "description": "Antigravity-native port of Lauren Tan's pstack: rigorous engineering workflows, 22 playbooks, 24 principles, Cursor Origin forge integration, Antigravity Remote Projects, native Swarm/Workflow orchestration, and Grok/Cursor cross-harness interop.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "Lauren Tan (upstream pstack) + Antigravity port",
+    "url": "https://github.com/cursor/plugins/tree/main/pstack"
+  },
+  "homepage": "https://github.com/cursor/plugins/tree/main/pstack",
+  "repository": "https://github.com/cursor/plugins",
+  "suggestedPrompts": [
+    "/setup-pstack Configure Antigravity model tiers, Cursor Origin CLI, and Remote Projects",
+    "/poteto-mode Investigate or fix a bug with full verification and Cursor Origin PR workflow",
+    "/automate-goal Design a goal-driven autonomous workflow with feedback loops and scheduled routines"
+  ]
+}
