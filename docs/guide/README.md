@@ -4,9 +4,13 @@
 
 This guide covers how `pstack-antigravity` works in Google Antigravity, how to set up a repository for verified runs, and which commands to run during daily engineering work.
 
+## Attribution
+
+This guide adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) [upstream pstack guide](https://github.com/cursor/plugins/tree/main/pstack/docs/guide) from [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License) for Google Antigravity. It also draws on her articles [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065), [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506), [Automate Anything with Grok Bot](https://x.com/poteto/status/2123159537016533493), and [Dr Eggbot v2](https://x.com/poteto/status/2123159763626430464).
+
 ## If you only remember one thing
 
-Give the agent a concrete goal and an observable finish check in plain English:
+This section adapts the "If you only remember one thing" rule from Lauren Tan's [upstream guide README](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/README.md). Give the agent a concrete goal and an observable finish check in plain English:
 
 ```text
 /poteto-mode the webhook parser rejects valid requests when the signature header is lowercase. reproduce it with a failing test first, fix the root cause, verify the running endpoint accepts lowercase headers, and open an Origin PR.

@@ -1,6 +1,6 @@
 # pstack for Google Antigravity
 
-This repository ports Lauren Tan's (`@poteto`) [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (`v0.15.46`) and her workflows for pstack, Grok Bot, and Dr Eggbot v2 to Google Antigravity.
+This repository adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) MIT-licensed [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (`v0.15.46`), her upstream `pstack` guide, and her Grok Bot and Dr Eggbot v2 workflows for Google Antigravity.
 
 It works out of the box on GitHub repositories using `gh` and `watch-pr` with zero Cursor Origin dependency, and it also supports Cursor Origin (`origin`) when a repository remote points to `origin.cursor.com`. Shared repository artifacts let you alternate between Grok Bot, Cursor, and Google Antigravity on either GitHub or Cursor Origin.
 
@@ -10,7 +10,7 @@ It works out of the box on GitHub repositories using `gh` and `watch-pr` with ze
   - **62 skills.** Includes all 58 upstream `pstack` skills (`/poteto-mode` with 22 playbooks, 24 `principle-*` skills, `worker.md`, `scripts/watch-pr/watch-pr`, `worktree-audit.sh`, `docs/guide/`, and `automations/benny/`) plus 4 Antigravity-native skills:
     - `/origin-forge` selects the git forge from `git remote get-url origin`. It uses `gh` and `watch-pr` on `github.com` remotes and `origin pr` and `origin stack` on `origin.cursor.com` remotes, locally and in Antigravity Remote Project VMs.
     - `/remote-agent-dispatch` launches Antigravity Remote Projects (`agy --remote-agent`) as the counterpart to Cursor Cloud Agents.
-    - `/automate-goal` runs the five-phase workflow interview from "Automate Anything with Grok Bot" and Dr Eggbot v2.
+    - `/automate-goal` runs the five-phase workflow interview adapted from Lauren Tan's [Automate Anything with Grok Bot](https://x.com/poteto/status/2123159537016533493) and [Dr Eggbot v2](https://x.com/poteto/status/2123159763626430464).
     - `/deslop` replaces Cursor-only `cursor-team-kit`'s `/deslop`.
   - **5 native Antigravity agents (`agents/*.md`).** Defines `poteto-agent`, `comment-sicko`, `pstack-orchestrator`, `pstack-verifier`, and `pstack-designer`.
   - **Always-on tool adapter (`rules/AGENTS.md`) and `SessionStart` hook (`hooks.json`).** Maps Cursor and Grok Bot tool calls to Antigravity tools, detects GitHub and Cursor Origin remotes, and flags shared handoff state (`decisions.tsv`, `.pstack/resume.md`, `.pstack/plans/`).
@@ -90,3 +90,15 @@ node scripts/validate-plugin.mjs
 - [Cross-tool handoff protocol for Grok Bot, Cursor, and Antigravity](./docs/cross-harness-interop.md)
 - [Antigravity adapter reference](./pstack-antigravity/docs/harness/antigravity.md)
 - [SDK orchestrator guide](./sdk-orchestrator/README.md)
+
+## Credits and upstream sources
+
+All `pstack` skills, playbooks, principles, and core workflow concepts originate from [Lauren Tan (`@poteto`)](https://x.com/poteto). The guide in [docs/guide/](./docs/guide/README.md) adapts her original `pstack` guide and articles for Google Antigravity.
+
+- [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License, preserved in [pstack-antigravity/LICENSE](./pstack-antigravity/LICENSE))
+- [Upstream pstack guide](https://github.com/cursor/plugins/tree/main/pstack/docs/guide)
+- [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065)
+- [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506)
+- [Automate Anything with Grok Bot](https://x.com/poteto/status/2123159537016533493)
+- [Dr Eggbot v2](https://x.com/poteto/status/2123159763626430464)
+- [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example)

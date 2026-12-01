@@ -1,6 +1,6 @@
 # Set up pstack and build verification in Antigravity
 
-This guide walks through installing the `pstack` plugin in Google Antigravity, configuring model budgets and your git forge (GitHub or Cursor Origin), connecting the optional Python orchestrator, and building a project verification CLI before running parallel agents.
+This chapter adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065) and [upstream setup guide](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/01-setup.md) for Google Antigravity. It walks through installing the `pstack` plugin, configuring model budgets and your git forge (GitHub or Cursor Origin), connecting the optional Python orchestrator, and building a project verification CLI before running parallel agents.
 
 ## Install and configure the plugin once
 
@@ -115,7 +115,7 @@ In Antigravity Remote Project VMs, GitHub repositories connect through native OA
 ./pstack-antigravity/scripts/remote-dispatch.sh doctor
 ```
 
-Treat every cloud VM as ephemeral. Push your working branch soon after starting, log each checkpoint in `decisions.tsv`, and push with `git push --force-with-lease` after every verified unit. If a VM resets overnight, a fresh session picks up from the pushed branch and decision trail without redoing finished work.
+Follow the "Assume the VM dies" rule from Lauren Tan's upstream [autopilot-full.md](../../pstack-antigravity/skills/poteto-mode/playbooks/autopilot-full.md) playbook. Push your working branch soon after starting, log each checkpoint in `decisions.tsv`, and push with `git push --force-with-lease` after every verified unit. If a VM resets overnight, a fresh session picks up from the pushed branch and decision trail without redoing finished work.
 
 ### Set up Cursor Origin locally and in Remote Project VMs (optional)
 
@@ -187,22 +187,22 @@ See [the SDK orchestrator README](../../sdk-orchestrator/README.md) for full sub
 
 ## Build verification infrastructure first
 
-Parallel agents only speed up delivery when every agent can prove its change against the running app. Without an automated proof loop, running five agents in parallel produces five unverified diffs that you have to test by hand.
+This section adapts the verification approach from Lauren Tan's [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065) and her reference repository [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example). Parallel agents only speed up delivery when every agent can prove its change against the running app. Without an automated proof loop, running five agents in parallel produces five unverified diffs that you have to test by hand.
 
-Treat verification like production code. Combine strict compiler and type checks, an isolated local dev environment that boots from an empty data directory, and a small deterministic CLI that drives the app like a user. In `pstack`, this is [the Build the Lever principle](../../pstack-antigravity/skills/principle-build-the-lever/SKILL.md).
+Treat verification like production code. Combine strict compiler and type checks, an isolated local dev environment that boots from an empty data directory, and a small deterministic CLI that drives the app like a user. In `pstack`, Lauren Tan calls this the ["Build the Lever"](../../pstack-antigravity/skills/principle-build-the-lever/SKILL.md) principle.
 
 ### Generate a verification CLI and feature map
 
-Run `/create-verification-skill` inside Antigravity on your target project. The skill inspects the repository first and asks you only what it cannot observe from source. It generates two durable assets:
+Run `/create-verification-skill` inside Antigravity on your target project, or inspect [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example) for a complete reference layout. The skill inspects the repository first and asks you only what it cannot observe from source. It generates two durable assets:
 
 1. **An agent-friendly verification CLI and `SKILL.md`.** The skill documents exact commands for `Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, and `Helpers`. A solid CLI driver exposes narrow, composable commands such as `doctor`, `snapshot`, `screenshot`, `wait-settle`, `trace`, `cleanup`, and `--dry-run`. It returns machine-readable JSON on stdout and prints actionable errors on stderr so a cold-start agent knows what failed without guessing.
-2. **A feature map as materialized memory.** Alongside `SKILL.md`, the skill creates an index and one markdown file per user-facing feature (stored under `references/features/` or `features/`). Each feature file uses four headings:
+2. **A feature map as "materialized memory".** Using the term from [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065), the skill creates an index alongside `SKILL.md` and one markdown file per user-facing feature (stored under `references/features/` or `features/`). Each feature file uses four headings:
    - `Sub-features`
    - `How to get to it (user POV)`
    - `Driving it with <cli>`
    - `Gotchas`
 
-Before handing the skill back, `/create-verification-skill` executes its own instructions end to end on one mapped feature. It launches the app, runs `doctor`, drives the flow, saves evidence, runs `cleanup`, and confirms the evidence still exists on disk after teardown. A verification skill that has never run is a draft.
+Before handing the skill back, `/create-verification-skill` executes its own instructions end to end on one mapped feature. It launches the app, runs `doctor`, drives the flow, saves evidence, runs `cleanup`, and confirms the evidence still exists on disk after teardown. As upstream [create-verification-skill](../../pstack-antigravity/skills/create-verification-skill/SKILL.md) states, "A generated skill that was never executed is a draft, not a deliverable."
 
 ### Share one verification skill across Antigravity, Cursor, and Grok Bot
 

@@ -1,6 +1,6 @@
 # Parity and differences between Cursor pstack and Google Antigravity
 
-`pstack-antigravity` delivers full skill, playbook, and principle parity with upstream `cursor/plugins/pstack` v0.15.46. Every upstream workflow rule and engineering standard works in Google Antigravity. Runtime execution adapts to native Antigravity tools, and several Cursor-hosted cloud services remain Cursor-only.
+`pstack-antigravity` adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (`v0.15.46`), the upstream source of all 58 skills, 22 playbooks, and 24 engineering principles. Every upstream workflow rule and engineering standard runs in Google Antigravity. Runtime execution maps to native Antigravity tools, and several Cursor-hosted cloud services remain Cursor-only.
 
 Here is the exact breakdown of what ships in this repository:
 

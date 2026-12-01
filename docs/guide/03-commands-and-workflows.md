@@ -1,6 +1,6 @@
 # Commands, playbooks, and daily workflows in Antigravity
 
-This guide maps each `pstack` command, native agent, and playbook to the task it solves, walks through six complete Antigravity workflows with copy-pasteable prompts, and lists common Antigravity pitfalls with exact fixes.
+This chapter adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506) and her [upstream pstack guide](https://github.com/cursor/plugins/tree/main/pstack/docs/guide) (`02-poteto-mode` through `10-recipes-and-pitfalls`) for Google Antigravity. It maps each `pstack` command, native agent, and playbook to the task it solves, walks through six Antigravity workflows with copy-pasteable prompts, and lists common Antigravity pitfalls with exact fixes.
 
 ## Choose the right command
 
@@ -41,7 +41,7 @@ Settle types, APIs, and interactions cheaply before writing production code:
 | `/interrogate` | You want adversarial multi-model review on a runnable diff or prototype | Drops style nits and keeps only bugs proven by a command or test run |
 | `/poteto-mode` (`prototype` playbook) | You have an open layout, UX, or timing fork | Throwaway app in a scratch directory with two or three labeled variants behind one switcher plus screenshots |
 
-When a design is large or contested, combine `/architect` with `/arena` across five phases. Ground in the codebase first, fan out competing sketches in parallel, cross-judge them on another model family, implement the winning shape, and scrap the attempt if live proof shows the shape is wrong.
+Following the five-phase `/architect` and `/arena` flow in [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506), ground in the codebase first, fan out competing sketches in parallel, cross-judge them on another model family, implement the winning shape, and scrap the attempt if live proof shows the shape is wrong.
 
 ### Build, clean, verify, and ship
 
@@ -120,7 +120,7 @@ Each workflow below gives a concrete prompt you can paste into Antigravity, the 
 
 ### Workflow 1. Bootstrap verification on an existing web or desktop app
 
-Use this workflow once per project before running parallel coding agents.
+Use this workflow once per project before running parallel coding agents. It adapts the verification bootstrap from Lauren Tan's [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065) and [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example) for Antigravity.
 
 Prompt in Antigravity:
 
@@ -154,7 +154,7 @@ ln -s ../../.agents/skills/verify-<app> .cursor/skills/verify-<app>
 
 ### Workflow 2. Investigate, reproduce, and fix a live bug with proof
 
-Use indirect prompting first so the agent does not anchor on your initial guess.
+This workflow adapts the indirect prompting pattern (`/in-your-own-words`) and live bug reproduction flow from Lauren Tan's [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506). Ask the agent to restate the problem first so it does not anchor on your initial guess.
 
 Step 1 prompt in Antigravity:
 
@@ -184,7 +184,7 @@ What happens next:
 
 ### Workflow 3. Design and ship a new subsystem or service boundary
 
-Use this compounding prompt when a change introduces new APIs, state ownership, or cross-module contracts.
+This workflow adapts the compounding design prompt (`/recall`, `/how`, `/why`, Diátaxis `/technical-writing`, five-phase `/architect` and `/arena`, and `/teach`) from Lauren Tan's [The Complete Guide to pstack Pt. 2](https://x.com/poteto/status/2097732320606507506). Use it when a change introduces new APIs, state ownership, or cross-module contracts.
 
 Prompt in Antigravity:
 
@@ -212,7 +212,7 @@ What happens next:
 
 ### Workflow 4. Run a multi-PR refactor and overnight autopilot on Remote Projects
 
-Use this workflow when a refactor spans multiple PRs and you want unattended overnight progress on either GitHub or Cursor Origin.
+This workflow adapts the overnight autopilot, `decisions.tsv` audit trail, and morning `/ketchup` flow from Lauren Tan's upstream [07-overnight.md](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/07-overnight.md) guide for Antigravity Remote Projects and `pstack-agy`. Use it when a refactor spans multiple PRs and you want unattended overnight progress on either GitHub or Cursor Origin.
 
 Step 1 prompt in Antigravity (plan only, no code):
 
@@ -301,7 +301,7 @@ The [session-pickup.md](../../pstack-antigravity/skills/poteto-mode/playbooks/se
 
 ### Workflow 6. Turn a recurring manual process into an automated Antigravity routine
 
-Use `pstack-designer` and `/automate-goal` when you have a messy recurring workflow (weekly release prep, PR triage, support escalations, or QA sweeps).
+This workflow adapts Lauren Tan's five-phase goal-versus-process method from [Automate Anything with Grok Bot](https://x.com/poteto/status/2123159537016533493) and her clean v2 migration approach from [Dr Eggbot v2](https://x.com/poteto/status/2123159763626430464). Use `pstack-designer` and `/automate-goal` when you have a messy recurring workflow (weekly release prep, PR triage, support escalations, or QA sweeps).
 
 Prompt in Antigravity:
 
@@ -317,7 +317,7 @@ Follow the five phases defined in [the automate-goal skill](../../pstack-antigra
 2. **Capture and simplify the process.** You brain-dump six buckets (steps, signals watched, tools used, verification checks, information sources, and feedback sources). `pstack-designer` restates both goal and process in plain English, waits for your confirmation, and proposes cutting steps that only existed because a human ran them manually.
 3. **Uncover tacit knowledge one question at a time.** It asks focused questions about source-of-truth conflicts, real completion criteria, pending-state tracking so recurring runs never duplicate work, reversible versus irreversible boundaries, and two or three messy real examples.
 4. **Instrument unique IDs and feedback loops.** You lock in one stable join key across tools (such as PR number or issue ID) and connect downstream feedback (CI failures, post-release bugs) back into `decisions.tsv`.
-5. **Ship as native Antigravity structure.** `pstack-designer` creates an agent or skill, proves one dry run end to end, and wires the trigger:
+5. **Ship as native Antigravity structure.** `pstack-designer` creates an agent or skill, proves one dry run end to end, and wires the trigger. When upgrading an existing automation to a new template (following [Dr Eggbot v2](https://x.com/poteto/status/2123159763626430464)), install the new template alongside the old one and migrate only user-owned config and state instead of patching stale instructions in place:
    - For time-based runs, wire `/schedule` with a cron expression.
    - For button-driven or event-driven runs, follow `/make-bot-ui` and start the Tailscale webhook receiver:
 
@@ -335,7 +335,7 @@ Watch for these five failure modes and apply the exact fix shown below.
 
 ### Giving a duration instead of a checkable finish predicate
 
-**Symptom.** Prompting "work on this refactor for four hours" produces churn, speculative refactors, or an agent that stops early without proving anything.
+**Symptom.** As Lauren Tan notes in upstream [07-overnight.md](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/07-overnight.md), "a duration is not a finish condition". Prompting "work on this refactor for four hours" produces churn, speculative refactors, or an agent that stops early without proving anything.
 
 **Fix.** Always state an objective finish predicate that exits `0` or produces a concrete artifact, such as `--verify "npm test && ./.agents/skills/verify-app/control-app.mjs doctor"`. Pass that predicate to `/goal`, `/poteto-mode`, or `pstack-agy autopilot --verify`.
 
