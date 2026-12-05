@@ -2,6 +2,27 @@
 
 Chronological record of upstream `cursor/plugins` syncs, curated companion skill imports, Antigravity leaf-skill path patches, and carried community fixes applied by `scripts/sync-from-upstream.mjs`.
 
+## `0.15.51 @ a0ddd1a` (pstack commit `aa9d1df`, 2026-12-05)
+
+- **Plugin version:** `0.15.51-agy.1` (bumped from `0.15.50-agy.2`)
+- **Upstream commit:** `a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e` (`https://github.com/cursor/plugins`, `pstack` PR `#1422` commit `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`)
+- **Skill counts:**
+  - Total skills in `pstack-antigravity/skills/`: **72** (up from 71)
+  - Synced from upstream `pstack`: **58** (`24` `principle-*` skills and `34` workflow and meta skills; adds `/no-prose`, upgrades `poteto-mode/playbooks/eval.md` blinding and statistical controls, and adds the `/reframe` recipe to `poteto-help/references/recipes.md`)
+  - Preserved Antigravity-adapted overrides: **2** (`setup-pstack`, `make-bot-ui`)
+  - Antigravity-only skills: **4** (`automate-goal`, `deslop`, `origin-forge`, `remote-agent-dispatch`)
+  - Imported from `cursor/plugins/cursor-team-kit` (MIT): **5** (`fix-ci`, `fix-merge-conflicts`, `get-pr-comments`, `make-pr-easy-to-review`, `what-did-i-get-done`)
+  - Imported from `cursor/plugins/thermos` (MIT): **3** (`thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review`) plus 2 subagent prompt references in `skills/thermos/references/`
+- **Declarative leaf patching and stateless `--prune` (`scripts/sync-from-upstream.mjs`):**
+  - Replaced ad-hoc leaf edits with the declarative `LEAF_PATCH_RULES` registry (`13` leaf patches applied cleanly, including `show-me-your-work/SKILL.md:67` for explicit `swarm` trail-review model pinning, `no-prose/SKILL.md:15,39` for Antigravity instruction paths, `hooks.json`, and cross-vendor judging, `poteto-mode/playbooks/eval.md:20-22` for headless `agy` blinded multi-vendor runs, single-worker `swarm` judging, and exact transcript lookup, and `poteto-mode/playbooks/session-pickup.md:5` for Antigravity transcript lookup).
+  - Added stateless `--prune` support via `classifySkillOwner` so removed upstream skills can be deleted without touching Antigravity-native, `cursor-team-kit`, `thermos`, or adapted override skills (`prunedSkills: []`).
+- **Validator hardening (`scripts/validate-plugin.mjs`):**
+  - Added the 22-term `ADAPTER_TERM_RULES` coverage gate across `docs/harness/antigravity.md` and `rules/AGENTS.md`, `--plugin-root <dir>` support, strict `frontmatter.name === folderName` enforcement, and `UPSTREAM_SYNC.json` to `plugin.json` version alignment (`0.15.51-agy.*`).
+- **Carried fixes (re-applied idempotently by `scripts/sync-from-upstream.mjs`):**
+  - **Fix A (`watch-pr-fork-and-ansi`, `cursor/plugins#1194`):** Re-applied cleanly to `skills/poteto-mode/scripts/watch-pr/github.ts`, `render.ts`, `github.test.ts`, and `cli.test.ts`.
+  - **Fix B (`no-comments-review-category`):** Re-applied cleanly to `skills/no-comments/SKILL.md`, preserving `REVIEW` items and `--no-custom-agents` reference routing.
+- **Post-sync Cursor-leak audit:** `~/.cursor/rules/`: 0 matches / 0 files; `agent-transcripts/`: 5 matches / 5 files; `cursor-team-kit`: 8 matches / 6 files; `AskQuestion`: 3 matches / 2 files.
+
 ## `0.15.50 @ 7ad8405` (2026-12-01)
 
 - **Plugin version:** `0.15.50-agy.2` (bumped from `0.15.46-agy.1`)

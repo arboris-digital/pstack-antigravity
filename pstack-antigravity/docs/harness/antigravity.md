@@ -4,9 +4,9 @@ This document is the Antigravity counterpart to `docs/harness/claude-code.md`. `
 
 ## 1. Philosophy Alignment
 
-Upstream `pstack` (Lauren Tan / `@poteto`, v0.15.50) is built on four pillars:
+Upstream `pstack` (Lauren Tan / `@poteto`, v0.15.51) is built on four pillars:
 1. **Closed-loop verification** ("Build the Lever", giving agents an agent-friendly CLI and feature map so they prove behavior on the real artifact).
-2. **Deep-first rigor before parallelism** (`/poteto-mode`, 22 playbooks, 24 principles, `/architect`, `/arena`, `/interrogate`, `/deslop`, `/no-comments`).
+2. **Deep-first rigor before parallelism** (`/poteto-mode`, 22 playbooks, 24 principles, `/architect`, `/arena`, `/interrogate`, `/deslop`, `/no-comments`, `/no-prose`).
 3. **Clean context separation** (persistent coordinator owns the playbook, gates, and decision trail; fresh subagents/cloud workers execute isolated units).
 4. **Goal-first automation** (separate Goal vs Process, surface tacit knowledge, use unique IDs across tools, wire feedback loops and event/scheduled routines).
 
@@ -70,6 +70,14 @@ Antigravity has two model surfaces:
 
 Run `/setup-pstack` (or `node <plugin_root>/scripts/configure-models.mjs`) to write `~/.config/pstack/antigravity-models.json` and sync the `model:` frontmatter in `agents/*.md`.
 
+### Blinded ablation, `/no-prose`, and multi-vendor `eval.md` runs
+
+1. **`/no-prose` instruction inventory.** `/no-prose` inventories `GEMINI.md`, `.agents/rules/**`, `.agents/skills/**`, `.agent/**`, and plugin `rules/AGENTS.md` alongside `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/**`, and `.cursor/skills/**`. Antigravity enforces a 24,000-byte per-file context cap and a 20,000-token `defaultRulesBudget`. Convert mechanically enforceable rules into code, types, lints, tests, or `hooks.json` (`PreToolUse`, `PostToolUse`, `Stop`) runtime checks before keeping prose.
+2. **In-session blinded candidates (`invoke_subagent` with `Workspace: "branch"` or `run_workflow`).** Use private isolated runs to measure repo-local prose deltas. Never put multiple blinded candidates on one shared `swarm` board because every swarm worker can read the shared board. Both `invoke_subagent` and `run_workflow` inherit global `~/.gemini/config/plugins/` rules and `SessionStart` hooks, and both accept coarse model tiers only (`inherit`, `pro`, `flash`, `flash_lite`).
+3. **Headless multi-vendor blinded candidates (`agy`).** Run `agy --model <slug> --output-format json -p` (or `--output-format stream-json`) with `.agents/plugins.json` set to `{"exclude": [...]}` and `PSTACK_SESSION_HOOK=off`. Headless `agy` runs isolated blinded candidates across entitled Google and Anthropic models, keeps signed-in OAuth, suppresses named global plugins, and writes per-run transcripts to `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/transcript.jsonl`.
+4. **Post-hoc cross-vendor judge.** Spawn a single-worker `swarm(action="models")` and `swarm(action="add", model=...)` with zero candidates on the board, or run headless `agy --model <other-vendor>`. Fall back to `invoke_subagent(Model="pro")` (never `flash`) only when `swarm` is unavailable or third-party quota returns HTTP 429.
+5. **Remaining isolation boundaries.** `.agents/plugins.json` `"exclude"` requires exact plugin names with no wildcards and does not hide `~/.gemini/antigravity-cli/skills/`, `~/.gemini/skills/`, or builtin plugins. Setting `HOME=<empty-dir>` isolates all plugins but drops cached Google OAuth. The `google-antigravity` Python SDK (`LocalAgentConfig`) supports only `GeminiAPIEndpoint` and `VertexEndpoint` (no Claude or consumer OAuth), though `CustomSystemInstructions` and `LocalAgentConfig().eval()` support Gemini-only hermetic runs.
+
 ### Paths & Transcripts
 
 | Artifact | Cursor Path | Antigravity Path | Shared Interop Path |
@@ -77,9 +85,9 @@ Run `/setup-pstack` (or `node <plugin_root>/scripts/configure-models.mjs`) to wr
 | Global plugin | `~/.cursor/plugins/pstack/` | `~/.gemini/config/plugins/pstack/` | None |
 | Workspace plugin | `.cursor-plugin/` | `.agents/plugins/pstack/` | None |
 | Project verify skill | `.cursor/skills/verify-<app>/` | `.agents/skills/verify-<app>/` | Canonical in `.agents/skills/verify-<app>/`, symlinked into `.cursor/skills/` |
-| Rules & instructions | `.cursor/rules/**`, always-applied rules | `.agents/rules/**`, `.agent/rules/**`, `GEMINI.md`, plugin `rules/AGENTS.md` | Keep always-on root files concise and under Antigravity's 24,000-byte per-file cap |
+| Rules & instructions | `.cursor/rules/**`, always-applied rules | `.agents/rules/**`, `.agent/rules/**`, `GEMINI.md`, plugin `rules/AGENTS.md` | Keep always-on files concise under Antigravity's 24,000-byte cap and 20,000-token `defaultRulesBudget`. Use `hooks.json` (`PreToolUse`, `PostToolUse`, `Stop`) for enforceable runtime checks. |
 | Model config | `~/.cursor/rules/pstack-models.mdc` | `~/.config/pstack/antigravity-models.json` | None |
-| Session transcripts | `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl` | `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (`~/.gemini/antigravity/brain/<id>/...`) | Read both in `/recall` and `/session-pickup` |
+| Session transcripts | `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl` | `invoke_subagent` returns exact `logAbsoluteUri`. `run_workflow` logs exact child conversation UUIDs at `<appDataDir>/brain/<uuid>/.system_generated/logs/transcript.jsonl`. Headless `agy` returns `conversation_id` at `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`. | Read exact workspace-scoped paths in `/recall`, `/session-pickup`, and `eval.md`. Never glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`. |
 | Decision trail | `decisions.tsv` / `.audit/<slug>.tsv` | `decisions.tsv` / `.audit/<slug>.tsv` | Identical TSV format |
 | Pause / resume note | `/tmp/<slug>-resume.md` | `.pstack/resume.md` (or `/tmp/<slug>-resume.md`) | Identical markdown checkpoint |
 

@@ -53,6 +53,7 @@ Run these skills to tighten code, check numbers, maintain trails, and land PRs o
 | `/tdd` | A bug or feature has a cheap local test path | Failing repro test committed before the fix |
 | `/deslop` | Before committing any branch diff | Removes defensive bloat, redundant wrappers, swallowed errors, dead branches, and style drift |
 | `/no-comments` | Before PR review | Spawns read-only `comment-sicko` (or `research` with `skills/no-comments/references/comment-sicko.md` in `--no-custom-agents` mode) to kill narration comments and bad lint or type suppressions while preserving unverifiable external constraints marked `REVIEW` |
+| `/no-prose` | Auditing bloated `GEMINI.md`, `AGENTS.md`, `.agents/**`, or `.cursor/**` instructions | Inventories unstructured agent-facing markdown with byte counts, replaces enforceable rules with code, types, lints, tests, or `hooks.json` runtime checks, and prunes surviving prose via 3-arm blinded ablation |
 | `/thermos` | You want combined security, bug, and code-quality review on a branch | Runs both thermo-nuclear review passes in parallel via `skills/thermos/references/` and returns one deduplicated findings report |
 | `/thermo-nuclear-review` | You want a deep branch audit for bugs, breakages, security holes, or feature-gate leaks | Prioritized, evidence-backed correctness, security, and devex findings scoped strictly to the diff |
 | `/thermo-nuclear-code-quality-review` | You want a strict maintainability and abstraction review on a diff | Concrete restructuring proposals targeting giant files, tangled conditionals, and redundant layers without changing behavior |
@@ -378,7 +379,7 @@ Watch for these seven failure modes and apply the exact fix shown below.
 
 **Symptom.** A long multi-phase plan overflows `update_steps`, or a newly authored skill fails validation or loads truncated because its `SKILL.md` file exceeds 24,000 bytes.
 
-**Fix.** Keep `update_steps` at 12 items or fewer and track detailed phase checklists in `todo.md` or `.pstack/plans/<slug>.md`. Keep every `SKILL.md` and `rules/AGENTS.md` under 24,000 bytes by splitting long feature maps and subagent rubrics into `references/`, and check your plugin changes with `node scripts/validate-plugin.mjs` and `node --test tests/plugin.test.mjs` (the same suite run by [.github/workflows/ci.yml](../../.github/workflows/ci.yml)).
+**Fix.** Keep `update_steps` at 12 items or fewer and track detailed phase checklists in `todo.md` or `.pstack/plans/<slug>.md`. Run `/no-prose` to cut bloated agent instructions and stay under the 24,000-byte per-file cap and 20,000-token `defaultRulesBudget`. Split long feature maps and subagent rubrics into `references/`, and check your plugin changes with `node scripts/validate-plugin.mjs` (which enforces the 24,000-byte cap, the 22-term `ADAPTER_TERM_RULES` coverage gate, `frontmatter.name === folderName`, and `UPSTREAM_SYNC.json` version alignment) and `node --test tests/plugin.test.mjs` (the same suite run by [.github/workflows/ci.yml](../../.github/workflows/ci.yml)).
 
 ### Burning 4x Gemini quota on custom plugin agents during high-volume loops
 
