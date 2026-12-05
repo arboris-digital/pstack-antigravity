@@ -61,6 +61,8 @@ The user requires **full `/poteto-mode` and complete `pstack` execution by defau
   - Mechanical / research / verification (`research`, `pstack-verifier`, `comment-sicko`): `flash` for mechanical lookup/comment scans, `pro` for verification (`pstack-verifier`)
   - Review / design panels (`arena`, `interrogate`): distinct families via `swarm` models when available, else `pro` / `inherit`.
 - `inherit-parent` and `auto` map to `Model: "inherit"` on `invoke_subagent` (or omitting `model` on `swarm`); never pass Cursor model slugs (`claude-*`, `grok-*`, `gpt-*`) to `invoke_subagent`. `~/.config/pstack/antigravity-models.json` replaces `~/.cursor/rules/pstack-models.mdc`.
+- For blinded `/no-prose` or `eval` candidates, run `invoke_subagent` with `Workspace: "branch"` (never put multiple blinded candidates on one shared `swarm` board); for blinded multi-vendor candidates or near-hermetic Condition C without global plugins, run headless `agy --model <slug> --output-format json -p` with `.agents/plugins.json` `{"exclude": [...]}` and `PSTACK_SESSION_HOOK=off`.
+- Spawn the post-hoc blinded cross-vendor judge in a single-worker `swarm(action="models")` / `swarm(action="add", model=...)` (or headless `agy --model`), falling back to `invoke_subagent(Model="pro")` (never `flash`) only when unavailable.
 
 ## 4. Dual-Forge Routing: GitHub (`gh`) & Cursor Origin (`origin`)
 
@@ -90,4 +92,4 @@ Keep project workflow artifacts harness-agnostic so you can alternate between Gr
 - **`update_steps` 12-item cap:** Keep `update_steps` to 3–12 short imperative phases (2–6 words each). Store granular checklists in `todo.md` or `.pstack/plans/<slug>.md`.
 - **24,000-byte skill body cap:** Every `SKILL.md` (and this `rules/AGENTS.md`) must stay under 24,000 bytes; `scripts/validate-plugin.mjs` enforces this cap. Move long reference material into `references/`.
 - **`SessionStart` hook opt-out:** Set `PSTACK_SESSION_HOOK=off` (also accepts `0` or `false`, case-insensitive) or `"sessionHook": false` in `~/.config/pstack/antigravity-models.json` to make `hooks/session-start.mjs` emit `{}` and exit immediately without touching git or disk.
-- **Bundled workflow & review skills:** In addition to core `/poteto-mode`, this plugin bundles `/reframe`, `/fix-ci`, `/fix-merge-conflicts`, `/get-pr-comments`, `/make-pr-easy-to-review`, `/what-did-i-get-done`, `/thermos`, `/thermo-nuclear-review`, and `/thermo-nuclear-code-quality-review`.
+- **Bundled workflow & review skills:** In addition to core `/poteto-mode`, this plugin bundles `/reframe`, `/no-prose`, `/fix-ci`, `/fix-merge-conflicts`, `/get-pr-comments`, `/make-pr-easy-to-review`, `/what-did-i-get-done`, `/thermos`, `/thermo-nuclear-review`, and `/thermo-nuclear-code-quality-review`.
