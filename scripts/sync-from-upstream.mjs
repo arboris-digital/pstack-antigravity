@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,19 +17,19 @@ const PROTECTED_SKILLS = new Set([
   "make-bot-ui",
 ]);
 
-const CURATED_TEAM_KIT_SKILLS = [
+const CURATED_TEAM_KIT_SKILLS = new Set([
   "fix-ci",
   "fix-merge-conflicts",
   "get-pr-comments",
   "make-pr-easy-to-review",
   "what-did-i-get-done",
-];
+]);
 
-const CURATED_THERMOS_SKILLS = [
+const CURATED_THERMOS_SKILLS = new Set([
   "thermos",
   "thermo-nuclear-review",
   "thermo-nuclear-code-quality-review",
-];
+]);
 
 const THERMOS_AGENT_REFS = [
   "thermo-nuclear-review-subagent.md",
@@ -54,6 +54,7 @@ function parseArgs(argv) {
   let out = DEFAULT_OUT;
   let dryRun = false;
   let forceAdapted = false;
+  let prune = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -71,6 +72,8 @@ function parseArgs(argv) {
       dryRun = true;
     } else if (arg === "--force-adapted") {
       forceAdapted = true;
+    } else if (arg === "--prune") {
+      prune = true;
     } else if (arg === "-h" || arg === "--help") {
       console.log(
         [
@@ -83,6 +86,7 @@ function parseArgs(argv) {
           "  --out <dir>             Output plugin directory (default: <repo>/pstack-antigravity)",
           "  --dry-run               Print planned actions without writing files",
           "  --force-adapted         Overwrite Antigravity-adapted PROTECTED_SKILLS",
+          "  --prune                 Delete upstream-owned skills in <out>/skills/ absent from <source>/skills/",
         ].join("\n")
       );
       process.exit(0);
@@ -101,7 +105,7 @@ function parseArgs(argv) {
     if (existsSync(sibling)) thermos = sibling;
   }
 
-  return { source, teamKit, teamKitExplicit, thermos, thermosExplicit, out, dryRun, forceAdapted };
+  return { source, teamKit, teamKitExplicit, thermos, thermosExplicit, out, dryRun, forceAdapted, prune };
 }
 
 function copyTree(src, dst, dryRun) {
@@ -138,6 +142,13 @@ function writeIfChanged(filePath, nextContent, dryRun, label) {
   return true;
 }
 
+function classifySkillOwner(skillName) {
+  if (PROTECTED_SKILLS.has(skillName)) return "protected";
+  if (CURATED_TEAM_KIT_SKILLS.has(skillName)) return "team-kit";
+  if (CURATED_THERMOS_SKILLS.has(skillName)) return "thermos";
+  return "upstream";
+}
+
 function replaceRequired(content, anchor, replacement, label) {
   if (!content.includes(anchor)) {
     throw new Error(`Carried patch anchor not found for ${label}`);
@@ -145,114 +156,203 @@ function replaceRequired(content, anchor, replacement, label) {
   return content.replace(anchor, replacement);
 }
 
-function patchLeafSkills(outSkillsDir, dryRun) {
-  const patched = [];
+const MODEL_PATH_REPLACEMENT =
+  "`~/.config/pstack/antigravity-models.json` (with `rules/AGENTS.md` governing Antigravity model mapping)";
+const MODEL_PATH_REPLACEMENT_BARE =
+  "~/.config/pstack/antigravity-models.json (with rules/AGENTS.md governing Antigravity model mapping)";
+const WORKTREE_AUDIT_PATH_SNIPPET = 'export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"';
 
-  const modelConfigFiles = [
-    "poteto-mode/SKILL.md",
-    "poteto-help/SKILL.md",
-    "arena/SKILL.md",
-    "interrogate/SKILL.md",
-    "recall/SKILL.md",
-    "show-me-your-work/SKILL.md",
-    "swarm/SKILL.md",
-  ];
+const MODEL_CONFIG_FILES = [
+  "poteto-mode/SKILL.md",
+  "poteto-help/SKILL.md",
+  "arena/SKILL.md",
+  "interrogate/SKILL.md",
+  "recall/SKILL.md",
+  "show-me-your-work/SKILL.md",
+  "swarm/SKILL.md",
+];
 
-  const modelPathReplacement =
-    "`~/.config/pstack/antigravity-models.json` (with `rules/AGENTS.md` governing Antigravity model mapping)";
-
-  for (const rel of modelConfigFiles) {
-    const filePath = join(outSkillsDir, rel);
-    if (!existsSync(filePath)) continue;
-    let content = readFileSync(filePath, "utf8");
-    let changed = false;
-
-    if (content.includes("`~/.cursor/rules/pstack-models.mdc`")) {
-      content = content.replaceAll("`~/.cursor/rules/pstack-models.mdc`", modelPathReplacement);
-      changed = true;
-    } else if (content.includes("~/.cursor/rules/pstack-models.mdc")) {
-      content = content.replaceAll(
-        "~/.cursor/rules/pstack-models.mdc",
-        "~/.config/pstack/antigravity-models.json (with rules/AGENTS.md governing Antigravity model mapping)"
-      );
-      changed = true;
-    }
-
-    if (
-      rel === "interrogate/SKILL.md" &&
-      !content.includes("~/.config/pstack/antigravity-models.json") &&
-      content.includes("Read the `interrogate reviewers` line in place of `arena runners`.")
-    ) {
-      content = content.replace(
-        "Read the `interrogate reviewers` line in place of `arena runners`.",
-        `Read the \`interrogate reviewers\` line in ${modelPathReplacement} in place of \`arena runners\`.`
-      );
-      changed = true;
-    }
-
-    if (changed && writeIfChanged(filePath, content, dryRun, `leaf-model-path:${rel}`)) {
-      patched.push(rel);
-    }
-  }
-
-  const transcriptPatches = [
-    {
-      rel: "recall/SKILL.md",
-      anchor: "Transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
-      replacement:
-        "In Google Antigravity, check Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (and workspace conversations under `~/.gemini/antigravity/brain/<id>/`, using `transcript_full.jsonl` only for truncated lines). For cross-harness recall from Cursor, Cursor transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
-    },
-    {
-      rel: "show-me-your-work/SKILL.md",
-      anchor:
-        "Read this run's transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path).",
-      replacement:
-        "Read this run's transcript in Google Antigravity first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names the path).",
-    },
-    {
-      rel: "automate-me/SKILL.md",
-      anchor:
-        "The system prompt names the workspace's `agent-transcripts/` directory. Use only that path.",
-      replacement:
-        "In Google Antigravity, check this workspace's Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/`); for cross-harness mining in Cursor, use the workspace's `agent-transcripts/` directory named by the system prompt. Use only active-workspace paths.",
-    },
-  ];
-
-  for (const { rel, anchor, replacement } of transcriptPatches) {
-    const filePath = join(outSkillsDir, rel);
-    if (!existsSync(filePath)) continue;
-    let content = readFileSync(filePath, "utf8");
-    if (!content.includes(".system_generated/logs/transcript.jsonl") && content.includes(anchor)) {
-      content = content.replace(anchor, replacement);
-      if (writeIfChanged(filePath, content, dryRun, `leaf-transcript-path:${rel}`)) {
-        if (!patched.includes(rel)) patched.push(rel);
+function makeAnchorRule({ id, rel, alreadyApplied, required, anchor, replacement }) {
+  return {
+    id,
+    rel,
+    alreadyApplied,
+    required,
+    apply(content) {
+      if (required) {
+        return replaceRequired(content, anchor, replacement, id);
       }
-    }
-  }
+      return content.includes(anchor) ? content.replace(anchor, replacement) : content;
+    },
+  };
+}
 
-  const thermosSkillPath = join(outSkillsDir, "thermos/SKILL.md");
-  if (existsSync(thermosSkillPath)) {
-    let content = readFileSync(thermosSkillPath, "utf8");
-    if (!content.includes("references/thermo-nuclear-review-subagent.md")) {
-      content =
+const LEAF_PATCH_RULES = [
+  ...MODEL_CONFIG_FILES.map((rel) => ({
+    id: `leaf-model-path:${rel}`,
+    rel,
+    alreadyApplied: (content) => !content.includes("~/.cursor/rules/pstack-models.mdc"),
+    required: false,
+    apply(content) {
+      if (content.includes("`~/.cursor/rules/pstack-models.mdc`")) {
+        return content.replaceAll("`~/.cursor/rules/pstack-models.mdc`", MODEL_PATH_REPLACEMENT);
+      }
+      if (content.includes("~/.cursor/rules/pstack-models.mdc")) {
+        return content.replaceAll("~/.cursor/rules/pstack-models.mdc", MODEL_PATH_REPLACEMENT_BARE);
+      }
+      return content;
+    },
+  })),
+  makeAnchorRule({
+    id: "leaf-interrogate-model-path",
+    rel: "interrogate/SKILL.md",
+    alreadyApplied: (content) => content.includes("~/.config/pstack/antigravity-models.json"),
+    required: true,
+    anchor: "Read the `interrogate reviewers` line in place of `arena runners`.",
+    replacement: `Read the \`interrogate reviewers\` line in ${MODEL_PATH_REPLACEMENT} in place of \`arena runners\`.`,
+  }),
+  makeAnchorRule({
+    id: "leaf-transcript-path:recall/SKILL.md",
+    rel: "recall/SKILL.md",
+    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    required: true,
+    anchor: "Transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
+    replacement:
+      "In Google Antigravity, check Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (and workspace conversations under `~/.gemini/antigravity/brain/<id>/`, using `transcript_full.jsonl` only for truncated lines). For cross-harness recall from Cursor, Cursor transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
+  }),
+  makeAnchorRule({
+    id: "leaf-transcript-path:show-me-your-work/SKILL.md",
+    rel: "show-me-your-work/SKILL.md",
+    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    required: true,
+    anchor:
+      "Read this run's transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path).",
+    replacement:
+      "Read this run's transcript in Google Antigravity first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names the path).",
+  }),
+  makeAnchorRule({
+    id: "leaf-show-me-your-work-review:show-me-your-work/SKILL.md",
+    rel: "show-me-your-work/SKILL.md",
+    alreadyApplied: (content) => content.includes('swarmPanels["trail and code review"]'),
+    required: true,
+    anchor:
+      "Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
+    replacement:
+      "Before handing back, spawn a reviewer on another vendor's model or a stronger tier than the one that did the work. Self-review is not a substitute, and **never** use `flash` or `flash_lite` to review work done by Neon (High) or Carbon. In Google Antigravity, explicitly call `swarm(action=\"models\")` and `swarm(action=\"add\", model=...)` pinned to `gemini-4-carbon-high` or `gemini-4-neon-xhigh` (or `claude-opus-5-5-high` for cross-vendor diversity, per `swarmPanels[\"trail and code review\"]` / `swarmPanels[\"arena cross-judge pool\"]` in `~/.config/pstack/antigravity-models.json`). Only if `swarm` is unavailable or rejects all configured models, fall back to `invoke_subagent` with `Model: \"pro\"` (never `flash`) and state why. The reviewer reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each reviewer's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
+  }),
+  makeAnchorRule({
+    id: "leaf-transcript-path:automate-me/SKILL.md",
+    rel: "automate-me/SKILL.md",
+    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    required: true,
+    anchor: "The system prompt names the workspace's `agent-transcripts/` directory. Use only that path.",
+    replacement:
+      "In Google Antigravity, check this workspace's Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/`); for cross-harness mining in Cursor, use the workspace's `agent-transcripts/` directory named by the system prompt. Use only active-workspace paths.",
+  }),
+  makeAnchorRule({
+    id: "leaf-no-prose-paths:no-prose/SKILL.md",
+    rel: "no-prose/SKILL.md",
+    alreadyApplied: (content) => content.includes(".agents/rules/**"),
+    required: true,
+    anchor:
+      "List every unstructured agent-facing file in scope, including `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/**`, `.cursor/skills/**`, and architecture or spec docs.",
+    replacement:
+      "List every unstructured agent-facing file in scope, including `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/rules/**`, `.agents/skills/**`, `.agent/**`, plugin `rules/AGENTS.md`, `.cursor/rules/**`, `.cursor/skills/**`, and architecture or spec docs (in Google Antigravity, mind the 24,000-byte per-file context cap and prefer `hooks.json` runtime enforcement where mechanical checks apply).",
+  }),
+  makeAnchorRule({
+    id: "leaf-no-prose-judge:no-prose/SKILL.md",
+    rel: "no-prose/SKILL.md",
+    alreadyApplied: (content) => content.includes('swarm(action="models")'),
+    required: true,
+    anchor:
+      "Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons.",
+    replacement:
+      "Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons. In Google Antigravity, spawn the separate cross-vendor judge via a post-hoc single-worker `swarm(action=\"models\")` and `swarm(action=\"add\", model=...)` (or headless `agy --model <other-vendor>`), falling back to `invoke_subagent(Model=\"pro\")` (never `flash`) only when unavailable.",
+  }),
+  makeAnchorRule({
+    id: "leaf-eval-candidates:poteto-mode/playbooks/eval.md",
+    rel: "poteto-mode/playbooks/eval.md",
+    alreadyApplied: (content) => content.includes("agy --model <slug> --output-format json -p"),
+    required: true,
+    anchor: "An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.",
+    replacement:
+      'An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast` (in Google Antigravity, use `Model: "flash"` on `invoke_subagent` or a local script for dispatch/poll/pack; for blinded multi-vendor parallel candidates or near-hermetic Condition C without global plugins, use headless `agy --model <slug> --output-format json -p` with `.agents/plugins.json` `{"exclude": [...]}` and `PSTACK_SESSION_HOOK=off`, and never put multiple blinded candidates on one shared `swarm` board).',
+  }),
+  makeAnchorRule({
+    id: "leaf-eval-judge:poteto-mode/playbooks/eval.md",
+    rel: "poteto-mode/playbooks/eval.md",
+    alreadyApplied: (content) => content.includes("post-hoc blinded cross-vendor judge"),
+    required: false,
+    anchor: "per the **arena** skill's Phase C (skip the judge when deterministic checks decide the outcome).",
+    replacement:
+      'per the **arena** skill\'s Phase C (skip the judge when deterministic checks decide the outcome). In Google Antigravity, spawn the post-hoc blinded cross-vendor judge via a single-worker `swarm(action="models")` and `swarm(action="add", model=...)` (or headless `agy --model <other-vendor>`), falling back to `invoke_subagent(Model="pro")` (never `flash`) only when unavailable.',
+  }),
+  makeAnchorRule({
+    id: "leaf-eval-transcript:poteto-mode/playbooks/eval.md",
+    rel: "poteto-mode/playbooks/eval.md",
+    alreadyApplied: (content) => content.includes("logAbsoluteUri"),
+    required: true,
+    anchor:
+      "Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
+    replacement:
+      "Read each candidate's local transcript in Google Antigravity first via `invoke_subagent`'s returned `logAbsoluteUri` at `<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`, `run_workflow`'s logged child UUID at the same path, or headless `agy`'s `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/transcript.jsonl` (never glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names this path; do not glob across `~/.cursor/projects/*/`). That crosses workspace boundaries and reads private chats from unrelated projects.",
+  }),
+  makeAnchorRule({
+    id: "leaf-transcript-path:poteto-mode/playbooks/session-pickup.md",
+    rel: "poteto-mode/playbooks/session-pickup.md",
+    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    required: true,
+    anchor:
+      "A local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path. Do not glob across `~/.cursor/projects/*/`, that crosses workspace boundaries and reads private chats from unrelated projects)",
+    replacement:
+      "A local transcript in Google Antigravity first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` or headless `agy`'s `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` (never glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names the path. Do not glob across `~/.cursor/projects/*/`, that crosses workspace boundaries and reads private chats from unrelated projects)",
+  }),
+  {
+    id: "leaf-thermos-refs:thermos/SKILL.md",
+    rel: "thermos/SKILL.md",
+    alreadyApplied: (content) => content.includes("references/thermo-nuclear-review-subagent.md"),
+    required: false,
+    apply(content) {
+      return (
         content.trimEnd() +
         "\n\n## Antigravity Subagent References\n\n" +
-        "In Google Antigravity, launch two parallel `research` subagents (or a 2-task `swarm`) and point each to its bundled prompt rubric at `references/thermo-nuclear-review-subagent.md` and `references/thermo-nuclear-code-quality-review-subagent.md` (alongside `../thermo-nuclear-review/SKILL.md` and `../thermo-nuclear-code-quality-review/SKILL.md`) so no extra custom agent files are needed.\n";
-      if (writeIfChanged(thermosSkillPath, content, dryRun, "leaf-thermos-refs:thermos/SKILL.md")) {
-        patched.push("thermos/SKILL.md");
-      }
+        "In Google Antigravity, launch two parallel `research` subagents (or a 2-task `swarm`) and point each to its bundled prompt rubric at `references/thermo-nuclear-review-subagent.md` and `references/thermo-nuclear-code-quality-review-subagent.md` (alongside `../thermo-nuclear-review/SKILL.md` and `../thermo-nuclear-code-quality-review/SKILL.md`) so no extra custom agent files are needed.\n"
+      );
+    },
+  },
+  makeAnchorRule({
+    id: "leaf-worktree-audit-path:poteto-mode/scripts/worktree-audit.sh",
+    rel: "poteto-mode/scripts/worktree-audit.sh",
+    alreadyApplied: (content) => content.includes(WORKTREE_AUDIT_PATH_SNIPPET),
+    required: true,
+    anchor: "set -u\n",
+    replacement: `set -u\n${WORKTREE_AUDIT_PATH_SNIPPET}\n`,
+  }),
+];
+
+function patchLeafSkills(outSkillsDir, dryRun) {
+  const patched = [];
+  const contentByRel = new Map();
+  const dirtyRels = new Set();
+  const ruleIdsByRel = new Map();
+
+  for (const rule of LEAF_PATCH_RULES) {
+    const filePath = join(outSkillsDir, rule.rel);
+    if (!existsSync(filePath)) continue;
+    const current = contentByRel.has(rule.rel) ? contentByRel.get(rule.rel) : readFileSync(filePath, "utf8");
+    if (rule.alreadyApplied(current)) continue;
+    const next = rule.apply(current);
+    if (next !== current) {
+      contentByRel.set(rule.rel, next);
+      dirtyRels.add(rule.rel);
+      ruleIdsByRel.set(rule.rel, [...(ruleIdsByRel.get(rule.rel) ?? []), rule.id]);
     }
   }
 
-  const auditScript = join(outSkillsDir, "poteto-mode/scripts/worktree-audit.sh");
-  if (existsSync(auditScript)) {
-    let content = readFileSync(auditScript, "utf8");
-    const pathSnippet = 'export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"';
-    if (!content.includes(pathSnippet) && content.includes("set -u\n")) {
-      content = content.replace("set -u\n", `set -u\n${pathSnippet}\n`);
-      if (writeIfChanged(auditScript, content, dryRun, "worktree-audit-path")) {
-        patched.push("poteto-mode/scripts/worktree-audit.sh");
-      }
+  for (const rel of dirtyRels) {
+    const filePath = join(outSkillsDir, rel);
+    if (writeIfChanged(filePath, contentByRel.get(rel), dryRun, ruleIdsByRel.get(rel).join(","))) {
+      patched.push(rel);
     }
   }
 
@@ -604,7 +704,7 @@ function auditCursorLeaks(skillsDir) {
 }
 
 function main() {
-  const { source, teamKit, teamKitExplicit, thermos, thermosExplicit, out, dryRun, forceAdapted } = parseArgs(
+  const { source, teamKit, teamKitExplicit, thermos, thermosExplicit, out, dryRun, forceAdapted, prune } = parseArgs(
     process.argv.slice(2)
   );
   const writingRepoPlugin = resolve(out) === DEFAULT_OUT;
@@ -653,12 +753,14 @@ function main() {
 
   const upstreamSkillsDir = join(source, "skills");
   const outSkillsDir = join(out, "skills");
+  const upstreamPresent = new Set();
   let copiedSkills = 0;
   let skippedSkills = 0;
 
   for (const entry of readdirSync(upstreamSkillsDir).sort()) {
     const absSrc = join(upstreamSkillsDir, entry);
     if (!statSync(absSrc).isDirectory()) continue;
+    upstreamPresent.add(entry);
 
     const absDst = join(outSkillsDir, entry);
     if (PROTECTED_SKILLS.has(entry) && existsSync(absDst) && !forceAdapted) {
@@ -718,6 +820,22 @@ function main() {
     }
   }
 
+  const prunedSkills = [];
+  if (prune && existsSync(outSkillsDir)) {
+    for (const entry of readdirSync(outSkillsDir).sort()) {
+      const absDst = join(outSkillsDir, entry);
+      if (!statSync(absDst).isDirectory()) continue;
+      if (classifySkillOwner(entry) === "upstream" && !upstreamPresent.has(entry)) {
+        if (dryRun) {
+          console.log(`[dry-run] prune ${absDst}`);
+        } else {
+          rmSync(absDst, { recursive: true, force: true });
+        }
+        prunedSkills.push(entry);
+      }
+    }
+  }
+
   const commentSickoSrc = join(out, "agents/comment-sicko.md");
   const commentSickoDst = join(outSkillsDir, "no-comments/references/comment-sicko.md");
   if (existsSync(commentSickoSrc)) {
@@ -744,6 +862,7 @@ function main() {
     syncedAt: new Date().toISOString(),
     copiedSkills,
     preservedAdaptedSkills: skippedSkills,
+    prunedSkills,
     teamKitSkills: syncedTeamKitSkills,
     thermosSkills: syncedThermosSkills,
     thermosAgentRefs: syncedThermosAgentRefs,
@@ -759,7 +878,7 @@ function main() {
   }
 
   console.log(
-    `\nDone${dryRun ? " (dry-run)" : ""}. Synced ${copiedSkills} upstream pstack skills (preserved ${skippedSkills} Antigravity-adapted skills), ${syncedTeamKitSkills.length} cursor-team-kit skills, and ${syncedThermosSkills.length} thermos skills.`
+    `\nDone${dryRun ? " (dry-run)" : ""}. Synced ${copiedSkills} upstream pstack skills (preserved ${skippedSkills} Antigravity-adapted skills, pruned ${prunedSkills.length}), ${syncedTeamKitSkills.length} cursor-team-kit skills, and ${syncedThermosSkills.length} thermos skills.`
   );
 }
 

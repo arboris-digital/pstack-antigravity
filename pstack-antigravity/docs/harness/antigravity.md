@@ -28,6 +28,8 @@ Google Antigravity provides native features for every pillar, often stronger tha
 | `Task` tool | `invoke_subagent` | Asynchronous by default; never poll in a loop. |
 | `Task` fan-out (`environment: "cloud"`) | `swarm` (`workspace: "share"`/`"branch"`), `run_workflow`, or `remote-agent-dispatch` (`agy --remote-agent`) | Use `swarm`/`share` locally for speed; use Remote Projects for heavy builds, overnight runs, or laptop-closed parallelism. |
 | `AskQuestion` | `ask_question` | Multi-choice with `(Recommended)` first. |
+| Open a todolist / `TodoWrite` | `update_steps` + `todo.md` | Keep `update_steps` to 3 to 12 short phases; store granular checklists in `todo.md` or `.pstack/plans/<slug>.md`. |
+| Run another pstack skill (`/name` or **name** skill) | `read_file` on `<plugin_root>/skills/<name>/SKILL.md` | Read the bundled skill file directly and follow it. |
 | `/loop` | `schedule` tool (`DurationSeconds` / `CronExpression`), `/schedule`, `/goal` | Pair with `TimerCondition` to wake early when a subagent reports back. |
 | `/deslop` (`cursor-team-kit`) | `skills/deslop/SKILL.md` | Bundled directly in this port. |
 | `control-ui` (`cursor-team-kit`) | Project `verify-<app>` skill or `browser` subagent | Prefer project CLI (`control-<app>.mjs`) per "Build the Lever"; use `browser` when no CLI exists yet. |
@@ -35,6 +37,19 @@ Google Antigravity provides native features for every pillar, often stronger tha
 | `update_state` webhook routine + `SendToUser` | `sdk-orchestrator` `webhook_server.py` + `skills/make-bot-ui/SKILL.md` | Stores sender key outside browser/chat/git; binds `0.0.0.0:<port>` for Tailscale. |
 | Cursor Automations (`benny`) | `sdk-orchestrator` + `/schedule` + `automations/benny/` | Keep user config outside the pack (`.pstack/benny/` or `.cursor/benny/`). |
 | Dr Eggbot / Dr Eggbot v2 | `agents/pstack-designer.md` + `skills/automate-goal/SKILL.md` | Encodes the 5-step Goal/Process/Tacit-Knowledge/IDs/Routines interview + clean v2 migration. |
+
+### Subagent Fields
+
+| Cursor Field | Antigravity Equivalent | Notes |
+| --- | --- | --- |
+| `subagent_type: generalPurpose` | `TypeName: "self"` (write) or `TypeName: "research"` (read-only) | Use `poteto-agent` inside `/poteto-mode` playbooks. |
+| `readonly: true` | `TypeName: "research"` or `pstack-verifier` | Read-only inspection or independent live verification. |
+| `readonly: false` | `TypeName: "self"` or `TypeName: "poteto-agent"` | Keeps full tool and MCP access. |
+| `environment: "cloud"` | `Workspace: "share"` / `"branch"` locally, or `remote-agent-dispatch` (`agy --remote-agent`) | Pick `share` for local speed and Remote Projects for cloud VM execution. |
+| `cloud_base_branch: <b>` | Instruct the worker or Remote Agent to check out `<b>` first | Verify `git rev-parse HEAD` before starting work. |
+| `run_in_background: true` | Omit | `invoke_subagent` and `swarm` run asynchronously by default; wait without polling. |
+| `resume` | `send_message(Recipient=<conversationId>, Message=...)` | Prefer fresh subagents by default per `poteto-mode`. |
+| `file_attachments` | Pass absolute paths in `Prompt`, or stage files under `<Artifact Directory Path>/browser_sandbox/references/` for `browser` | Never inline large binary payloads into prompts. |
 
 ### Agent Roles
 
@@ -49,8 +64,9 @@ Google Antigravity provides native features for every pillar, often stronger tha
 ### Model Tiers & Cross-Model Panels
 
 Antigravity has two model surfaces:
-1. **`invoke_subagent` `Model` parameter** (coarse tiers): `"inherit"`, `"pro"`, `"flash"`, `"flash_lite"`.
+1. **`invoke_subagent` `Model` parameter** (coarse tiers): `"inherit"`, `"pro"`, `"flash"`, `"flash_lite"`. Never pass Cursor model slugs (`claude-opus-5-5-xhigh-fast`, `claude-fable-5-2-high`, `grok-4`, `gpt-5`) to `invoke_subagent`.
 2. **`swarm` `model` parameter** (exact model IDs): call `swarm(action="models", all=true)` to inspect every model available on your Google AI Ultra / Antigravity account.
+3. **`inherit-parent` and `auto`**: map to `Model: "inherit"` on `invoke_subagent`, or omit `model` on `swarm` so workers run on the parent model.
 
 Run `/setup-pstack` (or `node <plugin_root>/scripts/configure-models.mjs`) to write `~/.config/pstack/antigravity-models.json` and sync the `model:` frontmatter in `agents/*.md`.
 
@@ -61,10 +77,22 @@ Run `/setup-pstack` (or `node <plugin_root>/scripts/configure-models.mjs`) to wr
 | Global plugin | `~/.cursor/plugins/pstack/` | `~/.gemini/config/plugins/pstack/` | None |
 | Workspace plugin | `.cursor-plugin/` | `.agents/plugins/pstack/` | None |
 | Project verify skill | `.cursor/skills/verify-<app>/` | `.agents/skills/verify-<app>/` | Canonical in `.agents/skills/verify-<app>/`, symlinked into `.cursor/skills/` |
+| Rules & instructions | `.cursor/rules/**`, always-applied rules | `.agents/rules/**`, `.agent/rules/**`, `GEMINI.md`, plugin `rules/AGENTS.md` | Keep always-on root files concise and under Antigravity's 24,000-byte per-file cap |
 | Model config | `~/.cursor/rules/pstack-models.mdc` | `~/.config/pstack/antigravity-models.json` | None |
 | Session transcripts | `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl` | `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (`~/.gemini/antigravity/brain/<id>/...`) | Read both in `/recall` and `/session-pickup` |
 | Decision trail | `decisions.tsv` / `.audit/<slug>.tsv` | `decisions.tsv` / `.audit/<slug>.tsv` | Identical TSV format |
 | Pause / resume note | `/tmp/<slug>-resume.md` | `.pstack/resume.md` (or `/tmp/<slug>-resume.md`) | Identical markdown checkpoint |
+
+### Cursor-only features
+
+Antigravity has no hosted Bugbot trigger or Cursor built-in PR tool, and it replaces Cursor Automations and Cloud Agent with native equivalents:
+
+| Cursor Feature | Antigravity Behavior |
+| --- | --- |
+| `Bugbot` | No hosted Bugbot trigger. Triage existing GitHub Bugbot PR review threads with `gh pr` and `watch-pr`; skip steps that start or configure Bugbot when no Bugbot check exists. |
+| `built-in PR tool` | Use `gh pr` on `github.com` remotes or `origin pr` on `origin.cursor.com` remotes. |
+| `Cursor Automations` (`benny`, `update_state`, `api2.cursor.sh/automations`, `SendToUser`) | Use `sdk-orchestrator`, `schedule` / `/schedule`, and `skills/make-bot-ui/SKILL.md`. |
+| `Cloud Agent` | Use `Workspace: "share"` / `"branch"` locally or `skills/remote-agent-dispatch/SKILL.md` (`agy --remote-agent`) for cloud VMs. |
 
 ## 3. Dual-Forge Integration: GitHub & Cursor Origin
 

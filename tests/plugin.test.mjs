@@ -6,6 +6,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -13,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +27,8 @@ const ORIGIN_CLI = join(PLUGIN_ROOT, "scripts/origin-cli.sh");
 const CONFIGURE_MODELS = join(PLUGIN_ROOT, "scripts/configure-models.mjs");
 const REMOTE_DISPATCH = join(PLUGIN_ROOT, "scripts/remote-dispatch.sh");
 const INSTALL_PLUGIN = join(REPO_ROOT, "scripts/install-plugin.sh");
+const SYNC_SCRIPT = join(REPO_ROOT, "scripts/sync-from-upstream.mjs");
+const VALIDATE_SCRIPT = join(REPO_ROOT, "scripts/validate-plugin.mjs");
 const RULES_AGENTS = join(PLUGIN_ROOT, "rules/AGENTS.md");
 
 function makeTempDir(t, prefix = "pstack-test-") {
@@ -339,4 +342,227 @@ test("rules/AGENTS.md stays under 24,000 bytes and documents all required Antigr
       `rules/AGENTS.md missing required Antigravity primitive: ${primitive}`
     );
   }
+});
+
+function walkAllFiles(dir, base = dir) {
+  const out = [];
+  for (const entry of readdirSync(dir).sort()) {
+    const abs = join(dir, entry);
+    const st = statSync(abs);
+    if (st.isDirectory()) {
+      out.push(...walkAllFiles(abs, base));
+    } else if (st.isFile()) {
+      out.push(relative(base, abs));
+    }
+  }
+  return out;
+}
+
+function snapshotTree(dir) {
+  const map = new Map();
+  for (const rel of walkAllFiles(dir)) {
+    map.set(rel, readFileSync(join(dir, rel), "utf8"));
+  }
+  return map;
+}
+
+test("sync-from-upstream.mjs applies Antigravity leaf patches and is idempotent across two passes", (t) => {
+  const tmpRoot = makeTempDir(t, "pstack-sync-idem-");
+  const srcDir = join(tmpRoot, "upstream-pstack");
+  const outDir = join(tmpRoot, "out-plugin");
+
+  mkdirSync(join(srcDir, "skills/show-me-your-work"), { recursive: true });
+  mkdirSync(join(srcDir, "skills/no-prose"), { recursive: true });
+  mkdirSync(join(srcDir, "skills/poteto-mode/playbooks"), { recursive: true });
+
+  writeFileSync(join(srcDir, "plugin.json"), JSON.stringify({ name: "pstack", version: "0.15.51" }));
+
+  writeFileSync(
+    join(srcDir, "skills/show-me-your-work/SKILL.md"),
+    [
+      "---",
+      "name: show-me-your-work",
+      'description: "Decision trail"',
+      "---",
+      "",
+      "At the end of the run, before handing back, check the log told the truth. Read this run's transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path). Don't glob across `~/.cursor/projects/*/`.",
+      "",
+      "## Cross-model review of the trail",
+      "",
+      "Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
+      "",
+    ].join("\n")
+  );
+
+  writeFileSync(
+    join(srcDir, "skills/no-prose/SKILL.md"),
+    [
+      "---",
+      "name: no-prose",
+      'description: "Audit prose"',
+      "---",
+      "",
+      "List every unstructured agent-facing file in scope, including `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/**`, `.cursor/skills/**`, and architecture or spec docs.",
+      "",
+      "Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons.",
+      "",
+    ].join("\n")
+  );
+
+  writeFileSync(
+    join(srcDir, "skills/poteto-mode/playbooks/eval.md"),
+    [
+      "### Eval",
+      "",
+      "4. **Spawn N parallel candidates** on different models per the **arena** skill's Phase B. An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.",
+      "5. **Grade deterministically first, then spawn one blinded judge** from a vendor other than yours, per the **arena** skill's Phase C (skip the judge when deterministic checks decide the outcome). Judge sees outputs by sanitized label and the subjective rubric only.",
+      "6. **Verify manipulation adherence and zero contamination from transcripts, not self-report.** Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
+      "",
+    ].join("\n")
+  );
+
+  writeFileSync(
+    join(srcDir, "skills/poteto-mode/playbooks/session-pickup.md"),
+    [
+      "### Session pickup",
+      "",
+      "1. Locate the prior trail. A local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path. Do not glob across `~/.cursor/projects/*/`, that crosses workspace boundaries and reads private chats from unrelated projects), a cloud-agent URL, or a pushed branch.",
+      "",
+    ].join("\n")
+  );
+
+  execFileSync(process.execPath, [SYNC_SCRIPT, "--source", srcDir, "--out", outDir], { encoding: "utf8" });
+
+  const realShowMeLines = readFileSync(join(PLUGIN_ROOT, "skills/show-me-your-work/SKILL.md"), "utf8").split(/\r?\n/);
+  const reviewHeadingIdx = realShowMeLines.findIndex((line) => line.trim() === "## Cross-model review of the trail");
+  assert.notEqual(reviewHeadingIdx, -1, "show-me-your-work missing '## Cross-model review of the trail' heading");
+  const realShowMeReviewLine = realShowMeLines.slice(reviewHeadingIdx + 1).find((line) => line.trim().length > 0);
+  assert.ok(
+    realShowMeReviewLine && !realShowMeReviewLine.startsWith("#"),
+    "show-me-your-work missing content under '## Cross-model review of the trail'"
+  );
+  const syncedShowMe = readFileSync(join(outDir, "skills/show-me-your-work/SKILL.md"), "utf8");
+  assert.ok(
+    syncedShowMe.includes(realShowMeReviewLine),
+    "show-me-your-work review line must match repo '## Cross-model review of the trail' byte-for-byte"
+  );
+  assert.ok(syncedShowMe.includes(".system_generated/logs/transcript.jsonl"));
+
+  const syncedNoProse = readFileSync(join(outDir, "skills/no-prose/SKILL.md"), "utf8");
+  assert.ok(syncedNoProse.includes("GEMINI.md"));
+  assert.ok(syncedNoProse.includes(".agents/rules/**"));
+  assert.ok(syncedNoProse.includes("24,000-byte"));
+  assert.ok(syncedNoProse.includes("hooks.json"));
+  assert.ok(syncedNoProse.includes('swarm(action="models")'));
+
+  const syncedEval = readFileSync(join(outDir, "skills/poteto-mode/playbooks/eval.md"), "utf8");
+  assert.ok(syncedEval.includes("agy --model <slug> --output-format json -p"));
+  assert.ok(syncedEval.includes("post-hoc blinded cross-vendor judge"));
+  assert.ok(syncedEval.includes("logAbsoluteUri"));
+
+  const syncedPickup = readFileSync(join(outDir, "skills/poteto-mode/playbooks/session-pickup.md"), "utf8");
+  assert.ok(syncedPickup.includes(".system_generated/logs/transcript.jsonl"));
+  assert.ok(syncedPickup.includes("~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl"));
+
+  const pass1Snap = snapshotTree(outDir);
+  execFileSync(process.execPath, [SYNC_SCRIPT, "--source", srcDir, "--out", outDir], { encoding: "utf8" });
+  const pass2Snap = snapshotTree(outDir);
+
+  assert.deepEqual([...pass2Snap.keys()], [...pass1Snap.keys()]);
+  for (const [rel, content1] of pass1Snap) {
+    const content2 = pass2Snap.get(rel);
+    if (rel === "docs/harness/UPSTREAM_SYNC.json") {
+      const parsed1 = JSON.parse(content1);
+      const parsed2 = JSON.parse(content2);
+      delete parsed1.syncedAt;
+      delete parsed2.syncedAt;
+      assert.deepEqual(parsed2, parsed1, "UPSTREAM_SYNC.json must match outside syncedAt on pass 2");
+    } else {
+      assert.equal(content2, content1, `Pass 2 changed ${rel}`);
+    }
+  }
+});
+
+test("sync-from-upstream.mjs --prune deletes only removed upstream skills and preserves protected and curated skills", (t) => {
+  const tmpRoot = makeTempDir(t, "pstack-sync-prune-");
+  const srcDir = join(tmpRoot, "upstream-pstack");
+  const outDir = join(tmpRoot, "out-plugin");
+
+  mkdirSync(join(srcDir, "skills/keep-upstream"), { recursive: true });
+  writeFileSync(join(srcDir, "plugin.json"), JSON.stringify({ name: "pstack", version: "0.15.51" }));
+  writeFileSync(join(srcDir, "skills/keep-upstream/SKILL.md"), "---\nname: keep-upstream\ndescription: keep\n---\n");
+
+  const seedSkill = (name, body) => {
+    mkdirSync(join(outDir, "skills", name), { recursive: true });
+    writeFileSync(join(outDir, "skills", name, "SKILL.md"), body);
+  };
+  seedSkill("removed-upstream", "---\nname: removed-upstream\ndescription: stale\n---\n");
+  seedSkill("setup-pstack", "---\nname: setup-pstack\ndescription: adapted\n---\nANTIGRAVITY_SENTINEL\n");
+  seedSkill("fix-ci", "---\nname: fix-ci\ndescription: curated team-kit\n---\n");
+  seedSkill("thermos", "---\nname: thermos\ndescription: curated thermos\n---\n");
+
+  execFileSync(process.execPath, [SYNC_SCRIPT, "--source", srcDir, "--out", outDir, "--prune"], {
+    encoding: "utf8",
+  });
+
+  assert.equal(existsSync(join(outDir, "skills/removed-upstream")), false);
+  assert.equal(existsSync(join(outDir, "skills/keep-upstream/SKILL.md")), true);
+  assert.equal(existsSync(join(outDir, "skills/fix-ci/SKILL.md")), true);
+  assert.equal(existsSync(join(outDir, "skills/thermos/SKILL.md")), true);
+  assert.match(readFileSync(join(outDir, "skills/setup-pstack/SKILL.md"), "utf8"), /ANTIGRAVITY_SENTINEL/);
+
+  const syncJson = JSON.parse(readFileSync(join(outDir, "docs/harness/UPSTREAM_SYNC.json"), "utf8"));
+  assert.deepEqual(syncJson.prunedSkills, ["removed-upstream"]);
+});
+
+test("validate-plugin.mjs --plugin-root enforces adapter coverage, skill frontmatter name, and UPSTREAM_SYNC version alignment", (t) => {
+  const tmpRoot = makeTempDir(t, "pstack-validate-");
+  const tmpPlugin = join(tmpRoot, "plugin");
+  cpSync(PLUGIN_ROOT, tmpPlugin, { recursive: true });
+
+  const runValidate = () =>
+    spawnSync(process.execPath, [VALIDATE_SCRIPT, "--plugin-root", tmpPlugin], {
+      encoding: "utf8",
+    });
+
+  const baseline = runValidate();
+  assert.equal(baseline.status, 0, `baseline validation failed: ${baseline.stderr}`);
+
+  const adapterPath = join(tmpPlugin, "docs/harness/antigravity.md");
+  const origAdapter = readFileSync(adapterPath, "utf8");
+
+  writeFileSync(adapterPath, origAdapter.replace(/todolist/gi, "removed-item"));
+  const missingTodolist = runValidate();
+  assert.notEqual(missingTodolist.status, 0);
+  assert.match(missingTodolist.stderr, /antigravity\.md missing mapping for todolist/);
+
+  writeFileSync(
+    adapterPath,
+    origAdapter
+      .replace(/Cursor model slugs/g, "vendor identifiers")
+      .replace(/claude-opus-5-5-xhigh-fast/g, "model-a")
+      .replace(/claude-fable-5-2-high/g, "model-b")
+  );
+  const missingClaude = runValidate();
+  assert.notEqual(missingClaude.status, 0);
+  assert.match(missingClaude.stderr, /antigravity\.md missing mapping for claude-/);
+  writeFileSync(adapterPath, origAdapter);
+
+  const skillPath = join(tmpPlugin, "skills/deslop/SKILL.md");
+  const origSkill = readFileSync(skillPath, "utf8");
+  writeFileSync(skillPath, origSkill.replace(/^name:\s*deslop$/m, "name: wrong-name"));
+  const badFrontmatter = runValidate();
+  assert.notEqual(badFrontmatter.status, 0);
+  assert.match(badFrontmatter.stderr, /frontmatter name 'wrong-name' does not match folder name 'deslop'/);
+  writeFileSync(skillPath, origSkill);
+
+  const manifestPath = join(tmpPlugin, "plugin.json");
+  const origManifest = readFileSync(manifestPath, "utf8");
+  const badManifest = JSON.parse(origManifest);
+  badManifest.version = "0.99.0-agy.1";
+  writeFileSync(manifestPath, JSON.stringify(badManifest, null, 2));
+  const badVersion = runValidate();
+  assert.notEqual(badVersion.status, 0);
+  assert.match(badVersion.stderr, /UPSTREAM_SYNC\.json/);
+  writeFileSync(manifestPath, origManifest);
 });

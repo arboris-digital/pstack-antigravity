@@ -1,14 +1,41 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
-const PLUGIN_ROOT = resolve(REPO_ROOT, "pstack-antigravity");
+
+function parseArgs(argv) {
+  let pluginRoot = resolve(REPO_ROOT, "pstack-antigravity");
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--plugin-root") {
+      const next = argv[++i];
+      if (!next || next.startsWith("-")) {
+        console.error("--plugin-root requires a directory path");
+        process.exit(2);
+      }
+      pluginRoot = resolve(next);
+    } else if (arg === "-h" || arg === "--help") {
+      console.log("Usage: node scripts/validate-plugin.mjs [--plugin-root <dir>]");
+      process.exit(0);
+    } else {
+      console.error(`Unknown argument: ${arg}`);
+      process.exit(2);
+    }
+  }
+  return { pluginRoot };
+}
+
+const { pluginRoot: PLUGIN_ROOT } = parseArgs(process.argv.slice(2));
+const relPluginToRepo = relative(REPO_ROOT, PLUGIN_ROOT);
+const IS_INSIDE_REPO =
+  relPluginToRepo === "" || (!relPluginToRepo.startsWith("..") && !isAbsolute(relPluginToRepo));
 
 const MAX_CONTEXT_BYTES = 24000;
+const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ALLOWED_MANIFEST_FIELDS = new Set([
   "name",
   "displayName",
@@ -33,21 +60,100 @@ const ALLOWED_HOOK_EVENTS = new Set([
 const ALLOWED_AGENT_MODELS = new Set(["inherit", "pro", "flash", "flash_lite"]);
 
 const REQUIRED_NON_EMPTY_REFERENCES = [
-  "pstack-antigravity/skills/no-comments/references/comment-sicko.md",
-  "pstack-antigravity/skills/thermos/references/thermo-nuclear-review-subagent.md",
+  "skills/no-comments/references/comment-sicko.md",
+  "skills/thermos/references/thermo-nuclear-review-subagent.md",
+  "skills/thermos/references/thermo-nuclear-code-quality-review-subagent.md",
 ];
 
-const REQUIRED_EXECUTABLES = [
+const PLUGIN_REQUIRED_EXECUTABLES = [
+  "hooks/session-start.mjs",
+  "scripts/origin-cli.sh",
+  "scripts/configure-models.mjs",
+  "scripts/remote-dispatch.sh",
+  "skills/poteto-mode/scripts/watch-pr/watch-pr",
+  "skills/poteto-mode/scripts/worktree-audit.sh",
+  "skills/show-me-your-work/scripts/log.sh",
+];
+
+const REPO_REQUIRED_EXECUTABLES = [
   "scripts/install-plugin.sh",
   "scripts/sync-from-upstream.mjs",
   "scripts/validate-plugin.mjs",
-  "pstack-antigravity/hooks/session-start.mjs",
-  "pstack-antigravity/scripts/origin-cli.sh",
-  "pstack-antigravity/scripts/configure-models.mjs",
-  "pstack-antigravity/scripts/remote-dispatch.sh",
-  "pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr",
-  "pstack-antigravity/skills/poteto-mode/scripts/worktree-audit.sh",
-  "pstack-antigravity/skills/show-me-your-work/scripts/log.sh",
+];
+
+const ADAPTER_TERM_RULES = [
+  { key: "`Task`", skillRe: /`Task`|\bTask (tool|subagent|call)/, adapterRe: /`Task`/, agentsRe: /`Task`/ },
+  { key: "`AskQuestion`", skillRe: /AskQuestion/, adapterRe: /`AskQuestion`/, agentsRe: /`AskQuestion`/ },
+  { key: "todolist", skillRe: /\btodo ?list\b/i, adapterRe: /\btodo ?list\b/i, agentsRe: /\btodo ?list\b/i },
+  { key: "generalPurpose", skillRe: /generalPurpose/, adapterRe: /generalPurpose/, agentsRe: /generalPurpose/ },
+  { key: "poteto-agent", skillRe: /poteto-agent/, adapterRe: /poteto-agent/, agentsRe: /poteto-agent/ },
+  { key: "comment-sicko", skillRe: /comment-sicko/, adapterRe: /comment-sicko/, agentsRe: /comment-sicko/ },
+  {
+    key: "`readonly: true`",
+    skillRe: /readonly: (true|false)|readonly\/Ask/,
+    adapterRe: /readonly:\s*true/,
+    agentsRe: /readonly:\s*true/,
+  },
+  {
+    key: '`environment: "cloud"`',
+    skillRe: /environment: "(cloud|local)"/,
+    adapterRe: /environment:\s*"cloud"/,
+    agentsRe: /environment:\s*"cloud"/,
+  },
+  { key: "cloud_base_branch", skillRe: /cloud_base_branch/, adapterRe: /cloud_base_branch/, agentsRe: /cloud_base_branch/ },
+  {
+    key: "`run_in_background: true`",
+    skillRe: /run_in_background/,
+    adapterRe: /run_in_background/,
+    agentsRe: /run_in_background/,
+  },
+  { key: "`resume`", skillRe: /`resume`/, adapterRe: /`resume`/, agentsRe: /`resume`/ },
+  { key: "`file_attachments`", skillRe: /file_attachments/, adapterRe: /file_attachments/, agentsRe: /file_attachments/ },
+  {
+    key: "claude-",
+    skillRe: /\bclaude-[a-z]+-\d/,
+    adapterRe: /claude-[a-z]+-\d|Cursor model slugs/,
+    agentsRe: /claude-[a-z]+-\d|Cursor model slugs/,
+  },
+  {
+    key: "grok-",
+    skillRe: /\bgrok-\d/,
+    adapterRe: /\bgrok-\d|Cursor model slugs/,
+    agentsRe: /\bgrok-\d|Cursor model slugs/,
+  },
+  {
+    key: "gpt-",
+    skillRe: /\bgpt-\d/,
+    adapterRe: /\bgpt-\d|Cursor model slugs/,
+    agentsRe: /\bgpt-\d|Cursor model slugs/,
+  },
+  { key: "inherit-parent", skillRe: /inherit-parent/, adapterRe: /inherit-parent/, agentsRe: /inherit-parent/ },
+  { key: "pstack-models.mdc", skillRe: /pstack-models\.mdc/, adapterRe: /pstack-models\.mdc/, agentsRe: /pstack-models\.mdc/ },
+  { key: ".cursor/skills/", skillRe: /\.cursor\/skills/, adapterRe: /\.cursor\/skills/, agentsRe: /\.cursor\/skills/ },
+  {
+    key: "~/.cursor/plugins/",
+    skillRe: /\.cursor\/plugins|\.cursor-plugin/,
+    adapterRe: /\.cursor\/plugins|\.cursor-plugin/,
+    agentsRe: null,
+  },
+  {
+    key: ".cursor/rules/",
+    skillRe: /\.cursor\/rules|always-applied rule/,
+    adapterRe: /\.cursor\/rules/,
+    agentsRe: /\.cursor\/rules/,
+  },
+  {
+    key: "agent-transcripts",
+    skillRe: /agent-transcripts|\.cursor\/projects/,
+    adapterRe: /agent-transcripts/,
+    agentsRe: /agent-transcripts/,
+  },
+  {
+    key: "Cursor-only features",
+    skillRe: /Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)\/automations|[Cc]loud [Aa]gent|built-in PR tool/,
+    adapterRe: /Cursor-only features[\s\S]*Bugbot[\s\S]*built-in PR tool/,
+    agentsRe: /Cursor-only features[\s\S]*Bugbot[\s\S]*built-in PR tool/,
+  },
 ];
 
 const DOC_FILES_TO_CHECK = [
@@ -150,6 +256,80 @@ function checkRelativeMarkdownLinks() {
   }
 }
 
+function walkMarkdownFiles(dir) {
+  const results = [];
+  for (const entry of readdirSync(dir)) {
+    if (entry === ".DS_Store" || entry === "node_modules") continue;
+    const abs = join(dir, entry);
+    const st = statSync(abs);
+    if (st.isDirectory()) {
+      results.push(...walkMarkdownFiles(abs));
+    } else if (st.isFile() && entry.endsWith(".md")) {
+      results.push(abs);
+    }
+  }
+  return results;
+}
+
+function checkAdapterTermCoverage(skillsDir, rulesText) {
+  const adapterPath = join(PLUGIN_ROOT, "docs/harness/antigravity.md");
+  if (!existsSync(adapterPath)) {
+    fail("Missing docs/harness/antigravity.md");
+    return;
+  }
+  const adapterText = readFileSync(adapterPath, "utf8");
+
+  const matchedSkills = new Map();
+  for (const skill of readdirSync(skillsDir).sort()) {
+    const dir = join(skillsDir, skill);
+    if (!statSync(dir).isDirectory()) continue;
+    for (const file of walkMarkdownFiles(dir)) {
+      const content = readFileSync(file, "utf8");
+      for (const rule of ADAPTER_TERM_RULES) {
+        let seen = matchedSkills.get(rule.key);
+        if (seen?.has(skill)) continue;
+        if (rule.skillRe.test(content)) {
+          if (!seen) {
+            seen = new Set();
+            matchedSkills.set(rule.key, seen);
+          }
+          seen.add(skill);
+        }
+      }
+    }
+  }
+
+  for (const rule of ADAPTER_TERM_RULES) {
+    const using = matchedSkills.get(rule.key);
+    if (!using || using.size === 0) continue;
+    const sample = [...using].slice(0, 5).join(", ") + (using.size > 5 ? ` (+${using.size - 5})` : "");
+    if (!rule.adapterRe.test(adapterText)) {
+      fail(`docs/harness/antigravity.md missing mapping for ${rule.key}, used by: ${sample}`);
+    }
+    if (rule.agentsRe && rulesText !== null && !rule.agentsRe.test(rulesText)) {
+      fail(`rules/AGENTS.md missing mapping for ${rule.key}, used by: ${sample}`);
+    }
+  }
+
+  if (!/Run another pstack skill/.test(adapterText)) {
+    fail("docs/harness/antigravity.md missing mapping for Run another pstack skill");
+  }
+  if (rulesText !== null && !/Run another pstack skill/.test(rulesText)) {
+    fail("rules/AGENTS.md missing mapping for Run another pstack skill");
+  }
+}
+
+function checkRequiredExecutables(baseDir, relPaths) {
+  for (const relExec of relPaths) {
+    const absExec = join(baseDir, relExec);
+    if (!existsSync(absExec)) {
+      fail(`Missing required executable script: ${relExec}`);
+    } else if ((statSync(absExec).mode & 0o111) === 0) {
+      fail(`Required script is not executable (+x): ${relExec}`);
+    }
+  }
+}
+
 const manifestPath = join(PLUGIN_ROOT, "plugin.json");
 if (!existsSync(manifestPath)) {
   fail("Missing plugin.json");
@@ -182,9 +362,23 @@ if (!existsSync(manifestPath)) {
       fail("plugin.json 'suggestedPrompts' must be an array of at most 3 strings");
     }
   }
+
+  const syncPath = join(PLUGIN_ROOT, "docs/harness/UPSTREAM_SYNC.json");
+  if (existsSync(syncPath)) {
+    const sync = JSON.parse(readFileSync(syncPath, "utf8"));
+    if (sync.upstreamVersion) {
+      const expectedPrefix = `${sync.upstreamVersion}-agy.`;
+      if (typeof manifest.version !== "string" || !manifest.version.startsWith(expectedPrefix)) {
+        fail(
+          `plugin.json version '${manifest.version ?? ""}' does not align with UPSTREAM_SYNC.json upstreamVersion '${sync.upstreamVersion}' (expected prefix '${expectedPrefix}')`
+        );
+      }
+    }
+  }
 }
 
 const rulesPath = join(PLUGIN_ROOT, "rules/AGENTS.md");
+let rulesText = null;
 if (!existsSync(rulesPath)) {
   fail("Missing rules/AGENTS.md");
 } else {
@@ -192,8 +386,8 @@ if (!existsSync(rulesPath)) {
   if (bytes > MAX_CONTEXT_BYTES) {
     fail(`rules/AGENTS.md exceeds ${MAX_CONTEXT_BYTES}-byte Antigravity cap (${bytes} bytes)`);
   }
-  const text = readFileSync(rulesPath, "utf8");
-  if (text.startsWith("---\n") || text.startsWith("---\r\n")) {
+  rulesText = readFileSync(rulesPath, "utf8");
+  if (rulesText.startsWith("---\n") || rulesText.startsWith("---\r\n")) {
     fail("rules/AGENTS.md must NOT contain YAML frontmatter");
   }
 }
@@ -278,12 +472,20 @@ if (!existsSync(skillsDir)) {
       fail(`Skill missing valid YAML frontmatter (name + description): skills/${entry}/SKILL.md`);
       continue;
     }
+    const skillName = fm.name.replace(/^(["'])(.*)\1$/, "$2");
+    if (skillName !== entry) {
+      fail(`Skill frontmatter name '${skillName}' does not match folder name '${entry}': skills/${entry}/SKILL.md`);
+    }
+    if (!SKILL_NAME_RE.test(entry) || entry.length > 64) {
+      fail(`Skill folder name must be lowercase kebab-case at most 64 chars: skills/${entry}`);
+    }
     stats.skills++;
   }
+  checkAdapterTermCoverage(skillsDir, rulesText);
 }
 
 for (const relRef of REQUIRED_NON_EMPTY_REFERENCES) {
-  const absRef = join(REPO_ROOT, relRef);
+  const absRef = join(PLUGIN_ROOT, relRef);
   if (!existsSync(absRef)) {
     fail(`Missing required reference file: ${relRef}`);
   } else if (readFileSync(absRef, "utf8").trim().length === 0) {
@@ -291,16 +493,12 @@ for (const relRef of REQUIRED_NON_EMPTY_REFERENCES) {
   }
 }
 
-for (const relExec of REQUIRED_EXECUTABLES) {
-  const absExec = join(REPO_ROOT, relExec);
-  if (!existsSync(absExec)) {
-    fail(`Missing required executable script: ${relExec}`);
-  } else if ((statSync(absExec).mode & 0o111) === 0) {
-    fail(`Required script is not executable (+x): ${relExec}`);
-  }
-}
+checkRequiredExecutables(PLUGIN_ROOT, PLUGIN_REQUIRED_EXECUTABLES);
 
-checkRelativeMarkdownLinks();
+if (IS_INSIDE_REPO) {
+  checkRequiredExecutables(REPO_ROOT, REPO_REQUIRED_EXECUTABLES);
+  checkRelativeMarkdownLinks();
+}
 
 const playbooksDir = join(PLUGIN_ROOT, "skills/poteto-mode/playbooks");
 if (existsSync(playbooksDir)) {

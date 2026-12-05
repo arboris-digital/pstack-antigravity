@@ -35,6 +35,7 @@ The user requires **full `/poteto-mode` and complete `pstack` execution by defau
 | Grok Bot coordinator / Cursor Project coordinator | `pstack-orchestrator` agent, `/teamwork`, `/boost`, or `sdk-orchestrator` (`google-antigravity` Python SDK). |
 | Grok Bot webhook routines (`update_state`, `api2.cursor.sh/automations`, `SendToUser`) | See adapted `skills/make-bot-ui/SKILL.md` (Antigravity SDK webhook server + Tailscale) or `/schedule` for cron routines. |
 | Dr Eggbot / Dr Eggbot v2 | `pstack-designer` agent + `skills/automate-goal/SKILL.md`. |
+| Cursor-only features (`Bugbot`, `built-in PR tool`, Cursor Automations, Cloud Agent) | No hosted Bugbot trigger (triage existing GitHub Bugbot PR threads via `gh pr` / `watch-pr`); use `gh pr` or `origin pr` instead of Cursor's built-in PR tool. |
 
 ## 2. Subagents, Workspaces & Remote Agents
 
@@ -53,11 +54,13 @@ The user requires **full `/poteto-mode` and complete `pstack` execution by defau
 ## 3. Models & Multi-Model Panels
 
 - `invoke_subagent` accepts only `Model`: `"inherit"`, `"pro"`, `"flash"`, `"flash_lite"`. Never pass a Cursor slug (like `claude-opus-5-5-xhigh-fast`) to `invoke_subagent`.
-- `swarm(action="add")` accepts full model IDs returned by `swarm(action="models", all=true)`. For multi-model `/arena` or `/interrogate` panels and cross-vendor judging, query `swarm(action="models")` first and pin distinct model families across workers when entitled; otherwise use `invoke_subagent` (`pro` / `inherit` / `flash`) and state that cross-vendor diversity was unavailable.
+- `swarm(action="add")` accepts full model IDs returned by `swarm(action="models", all=true)`. For multi-model `/arena`, `/interrogate`, or `show-me-your-work` trail/PR reviews, query `swarm(action="models")` first and pin `gemini-4-carbon-high`, `gemini-4-neon-xhigh`, or `claude-opus-5-5-high` from `~/.config/pstack/antigravity-models.json` when entitled; only if `swarm` is unavailable, fall back to `invoke_subagent` with `Model: "pro"` (NEVER `flash` or `flash_lite` to review work done by Neon (High) or Carbon) and state that explicitly.
 - User model overrides live in `~/.config/pstack/antigravity-models.json` (managed by `/setup-pstack` and `<plugin_root>/scripts/configure-models.mjs`). If absent, default to:
   - Code / architecture / judgment / prose (`poteto-agent`, `pstack-orchestrator`): `inherit` (or `pro`)
-  - Mechanical / research / verification (`research`, `pstack-verifier`, `comment-sicko`): `flash` (or `pro` for subtle verification)
+  - Trail / code / PR review (`show-me-your-work`, `trail-reviewer`): `gemini-4-carbon-high` or `gemini-4-neon-xhigh` via `swarm` (`pro` fallback on `invoke_subagent`; never `flash`)
+  - Mechanical / research / verification (`research`, `pstack-verifier`, `comment-sicko`): `flash` for mechanical lookup/comment scans, `pro` for verification (`pstack-verifier`)
   - Review / design panels (`arena`, `interrogate`): distinct families via `swarm` models when available, else `pro` / `inherit`.
+- `inherit-parent` and `auto` map to `Model: "inherit"` on `invoke_subagent` (or omitting `model` on `swarm`); never pass Cursor model slugs (`claude-*`, `grok-*`, `gpt-*`) to `invoke_subagent`. `~/.config/pstack/antigravity-models.json` replaces `~/.cursor/rules/pstack-models.mdc`.
 
 ## 4. Dual-Forge Routing: GitHub (`gh`) & Cursor Origin (`origin`)
 
@@ -75,6 +78,7 @@ Keep project workflow artifacts harness-agnostic so you can alternate between Gr
 - **Pause / handoff checkpoint:** `.pstack/resume.md` (or `/tmp/<slug>-resume.md` for local compaction) + `wip:` commit pushed to the active remote (GitHub or Cursor Origin).
 - **Multi-phase plans:** `.pstack/plans/<slug>.md` (deleted once landed, per `multi-phase-plan.md`).
 - **Project verification skills (`verify-<app>`):** Write canonical files in `.agents/skills/verify-<app>/` and symlink/mirror to `.cursor/skills/verify-<app>/` when `.cursor/` exists so Cursor, Grok Bot, and Antigravity all share the same CLI lever and `references/features/` feature map.
+- **Rules & instructions:** Map `.cursor/rules/**` and always-applied rules to `.agents/rules/**`, `.agent/rules/**`, `GEMINI.md`, and plugin `rules/AGENTS.md`.
 - **Transcripts:** In Antigravity, this conversation's transcript is at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (start compact; use `transcript_full.jsonl` only for truncated lines). For `/recall`, `/session-pickup`, and `/automate-me`, inspect both Antigravity transcripts (`~/.gemini/antigravity/brain/*/`) and Cursor transcripts (`~/.cursor/projects/<slug>/agent-transcripts/`) when accessible.
 
 ## 6. Antigravity Runtime Guardrails & Quota-Saver Mode

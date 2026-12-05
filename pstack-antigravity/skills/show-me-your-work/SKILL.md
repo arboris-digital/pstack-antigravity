@@ -64,7 +64,7 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.
+Before handing back, spawn a reviewer on another vendor's model or a stronger tier than the one that did the work. Self-review is not a substitute, and **never** use `flash` or `flash_lite` to review work done by Neon (High) or Carbon. In Google Antigravity, explicitly call `swarm(action="models")` and `swarm(action="add", model=...)` pinned to `gemini-4-carbon-high` or `gemini-4-neon-xhigh` (or `claude-opus-5-5-high` for cross-vendor diversity, per `swarmPanels["trail and code review"]` / `swarmPanels["arena cross-judge pool"]` in `~/.config/pstack/antigravity-models.json`). Only if `swarm` is unavailable or rejects all configured models, fall back to `invoke_subagent` with `Model: "pro"` (never `flash`) and state why. The reviewer reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each reviewer's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.
