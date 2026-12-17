@@ -397,6 +397,60 @@ class ConfigAndBridgeTests(unittest.TestCase):
             self.assertFalse(status.is_origin_remote)
             self.assertFalse(status.is_github_remote)
 
+    def test_list_my_prs_uses_mine_for_origin_and_author_me_for_gh(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = OriginBridge(Path(tmp))
+            seen_cmds: list[list[str]] = []
+
+            def fake_run(cmd: list[str], timeout: int = 15) -> subprocess.CompletedProcess[str]:
+                seen_cmds.append(list(cmd))
+                if cmd[1:3] == ["auth", "status"]:
+                    return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="ok", stderr="")
+                if os.path.basename(cmd[0]) == "origin" and cmd[1:3] == ["pr", "list"]:
+                    return subprocess.CompletedProcess(
+                        args=cmd,
+                        returncode=0,
+                        stdout=json.dumps([{"number": 4, "status": "merged", "headRef": "fix/origin"}]),
+                        stderr="",
+                    )
+                if os.path.basename(cmd[0]) == "gh" and cmd[1:3] == ["pr", "list"]:
+                    return subprocess.CompletedProcess(
+                        args=cmd,
+                        returncode=0,
+                        stdout=json.dumps([{"number": 9, "state": "OPEN", "headRefName": "feat/gh"}]),
+                        stderr="",
+                    )
+                raise AssertionError(f"Unexpected command: {cmd}")
+
+            with (
+                mock.patch.object(OriginBridge, "find_origin_binary", return_value="/usr/local/bin/origin"),
+                mock.patch.object(OriginBridge, "find_gh_binary", return_value="/usr/local/bin/gh"),
+                mock.patch.object(bridge, "git_remote_url", return_value="https://origin.cursor.com/org/repo.git"),
+                mock.patch.object(bridge, "_run", side_effect=fake_run),
+            ):
+                origin_prs = bridge.list_my_prs()
+
+            self.assertEqual(origin_prs, [{"number": 4, "state": "merged", "head": "fix/origin"}])
+            origin_list_cmds = [c for c in seen_cmds if os.path.basename(c[0]) == "origin" and c[1:3] == ["pr", "list"]]
+            self.assertEqual(len(origin_list_cmds), 1)
+            self.assertIn("--mine", origin_list_cmds[0])
+            self.assertNotIn("--author", origin_list_cmds[0])
+
+            seen_cmds.clear()
+            with (
+                mock.patch.object(OriginBridge, "find_origin_binary", return_value="/usr/local/bin/origin"),
+                mock.patch.object(OriginBridge, "find_gh_binary", return_value="/usr/local/bin/gh"),
+                mock.patch.object(bridge, "git_remote_url", return_value="https://github.com/org/repo.git"),
+                mock.patch.object(bridge, "_run", side_effect=fake_run),
+            ):
+                gh_prs = bridge.list_my_prs()
+
+            self.assertEqual(gh_prs, [{"number": 9, "state": "open", "head": "feat/gh"}])
+            gh_list_cmds = [c for c in seen_cmds if os.path.basename(c[0]) == "gh" and c[1:3] == ["pr", "list"]]
+            self.assertEqual(len(gh_list_cmds), 1)
+            self.assertIn("--author", gh_list_cmds[0])
+            self.assertNotIn("--mine", gh_list_cmds[0])
+
 
 class SDKContractTests(unittest.TestCase):
     def test_resolve_sdk_model_rejects_cli_tiers_and_non_gemini_slugs(self) -> None:

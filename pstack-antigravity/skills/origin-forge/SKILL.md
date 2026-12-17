@@ -41,7 +41,7 @@ On Cursor Origin repos, run the right-hand commands via `<plugin_root>/scripts/o
 | Operation | GitHub (`gh`) | Cursor Origin (`origin`) |
 | --- | --- | --- |
 | Open ready PR (never draft) | `gh pr create` | `origin pr create --status open` |
-| List my PRs (JSON) | `gh pr list --author "@me" --state all --limit 1000 --json number,state,headRefName` | `origin pr list --author "@me" --state all --limit 1000 --json number,status,headRef` |
+| List my PRs (JSON) | `gh pr list --author "@me" --state all --limit 1000 --json number,state,headRefName` | `origin pr list --mine --state all --limit 1000 --json number,status,headRef` |
 | View PR + checks | `gh pr view <pr> --json state,mergedAt,baseRefName,statusCheckRollup` | `origin pr view <pr> --checks` |
 | Watch CI checks | `scripts/watch-pr/watch-pr` | `origin pr checks <pr> --watch` |
 | Retarget PR base | `gh pr edit <pr> --base <trunk>` | `origin pr edit <pr> --base <trunk>` |
