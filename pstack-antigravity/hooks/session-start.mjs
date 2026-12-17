@@ -7,7 +7,9 @@ import { join } from "node:path";
 function readStdin() {
   try {
     const raw = readFileSync(0, "utf8").trim();
-    return raw ? JSON.parse(raw) : {};
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -76,6 +78,24 @@ function isHookDisabledByConfig() {
   }
 }
 
+function resolveWorkspaceCwd(input) {
+  const inputCwd = typeof input.cwd === "string" ? input.cwd.trim() : "";
+  const workspacePath = Array.isArray(input.workspacePaths)
+    ? (input.workspacePaths.find((p) => typeof p === "string" && p.trim()) || "").trim()
+    : "";
+  const hasHookEvent = typeof input.hookEventName === "string" && input.hookEventName.trim() !== "";
+  if (hasHookEvent && !inputCwd && !workspacePath) {
+    return null;
+  }
+  return inputCwd || workspacePath || process.cwd();
+}
+
+function isChildSubagent(input) {
+  const rootId = typeof input.rootConversationId === "string" ? input.rootConversationId.trim() : "";
+  const convId = typeof input.conversationId === "string" ? input.conversationId.trim() : "";
+  return Boolean(rootId && convId && rootId !== convId);
+}
+
 function main() {
   if (isHookDisabledByEnv() || isHookDisabledByConfig()) {
     process.stdout.write("{}\n");
@@ -83,10 +103,16 @@ function main() {
   }
 
   const input = readStdin();
-  const cwd =
-    input.cwd ||
-    (Array.isArray(input.workspacePaths) && input.workspacePaths[0]) ||
-    process.cwd();
+  if (isChildSubagent(input)) {
+    process.stdout.write("{}\n");
+    return;
+  }
+
+  const cwd = resolveWorkspaceCwd(input);
+  if (!cwd) {
+    process.stdout.write("{}\n");
+    return;
+  }
 
   const notes = [];
 

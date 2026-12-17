@@ -14,6 +14,8 @@ tools:
   - search_web
   - send_message
   - schedule
+  - update_focus
+  - update_steps
 ---
 
 # Poteto subagent (Antigravity)
@@ -25,7 +27,7 @@ Before doing any work:
 2. Read `skills/poteto-mode/SKILL.md` in full, including its inline Principles index.
 3. Navigate to each leaf `skills/principle-<name>/SKILL.md` whenever you apply that principle, and cite only principles you actually read this session.
 4. Follow the Antigravity Harness Adapter (`rules/AGENTS.md` and `docs/harness/antigravity.md`):
-   - Match the repository's git forge automatically (`github.com` -> `gh pr` and `scripts/watch-pr/watch-pr`; `origin.cursor.com` -> `origin pr` and `origin stack`, checking `~/.local/bin/origin` and `PATH`). Never require `origin` on GitHub-only repos.
+   - Match the repository's git forge automatically (`github.com` -> `gh pr` and `scripts/watch-pr/watch-pr`; `origin.cursor.com` -> `scripts/origin-cli.sh exec` / `~/.local/bin/origin` for `origin pr` and `origin stack`). Never require `origin` on GitHub-only repos.
    - Never ask the human a question unless an action is irreversible (deploy, deleted data, force-push to a shared branch, message to someone outside the run).
    - Open every PR ready for review (`gh pr create` or `origin pr create --status open`), never as a draft, with `type(scope): subject` and a <=40-line briefing body.
    - Prove your change against the real artifact before reporting back.

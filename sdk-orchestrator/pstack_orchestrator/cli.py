@@ -1,21 +1,36 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import sys
 from pathlib import Path
 from typing import Optional
 
-from .config import OrchestratorConfig
-from .orchestrator import AntigravitySDKMissingError, PstackOrchestrator
-from .webhook_server import create_webhook_server, load_sender_key
+from .config import OrchestratorConfig, default_failed_queue_path
+from .orchestrator import (
+    AntigravitySDKMissingError,
+    PstackOrchestrator,
+    format_sdk_error,
+    run_async,
+    sdk_runtime_exceptions,
+)
+from .webhook_server import drain_failed_events, load_sender_key, run_webhook_server
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pstack-agy",
-        description="Antigravity Python SDK persistent coordinator, dual-forge GitHub/Cursor Origin bridge, and Tailscale webhook server for pstack.",
+        description=(
+            "Antigravity Python SDK (google-antigravity >= 0.1.24) persistent coordinator, "
+            "dual-forge GitHub/Cursor Origin bridge, and Tailscale webhook server for pstack."
+        ),
+        epilog=(
+            "Authentication: google-antigravity defaults to GEMINI_API_KEY (Gemini Developer API), "
+            "or Vertex AI / Gemini Enterprise (--vertex or GOOGLE_GENAI_USE_VERTEXAI=true / "
+            "GOOGLE_GENAI_USE_ENTERPRISE=true with ADC --gcp-project/--gcp-location or Express API key; "
+            "local Python configs also include LiteRTAgentConfig and LocalOpenAIAgentConfig). "
+            "Consumer Google AI Pro/Ultra OAuth is never used by the Python SDK."
+        ),
     )
     parser.add_argument(
         "--workspace",
@@ -30,16 +45,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to pstack-antigravity plugin directory (auto-detected if omitted).",
     )
     parser.add_argument(
+        "--model",
+        default=None,
+        help="Explicit Gemini SDK model slug for LocalAgentConfig (default resolves from antigravity-models.json or gemini-4-hydrogen).",
+    )
+    parser.add_argument(
+        "--no-sandbox",
+        action="store_true",
+        help="Disable run_command OS sandboxing (enable_sandbox=False) for restricted containers while preserving workspace confinement.",
+    )
+    parser.add_argument(
         "--vertex",
         action="store_true",
-        help="Route google-antigravity SDK through Vertex AI instead of Google AI Ultra personal auth.",
+        help=(
+            "Route google-antigravity SDK through Vertex AI / Gemini Enterprise (ADC with "
+            "--gcp-project and --gcp-location or Express API key) instead of GEMINI_API_KEY "
+            "on the Gemini Developer API. Consumer Google AI Pro/Ultra OAuth is never used."
+        ),
     )
-    parser.add_argument("--gcp-project", default=None, help="GCP project ID (with --vertex).")
-    parser.add_argument("--gcp-location", default=None, help="GCP location (with --vertex).")
+    parser.add_argument("--gcp-project", default=None, help="GCP project ID (with --vertex or GOOGLE_CLOUD_PROJECT).")
+    parser.add_argument("--gcp-location", default=None, help="GCP location (with --vertex or GOOGLE_CLOUD_LOCATION).")
 
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("doctor", help="Inspect SDK, agy CLI, GitHub/Cursor Origin forge CLIs, and plugin readiness (JSON).")
+    sub.add_parser("doctor", help="Inspect SDK 0.1.24 readiness, auth, model, skills_paths, agy CLI, and forge CLIs (JSON).")
 
     p_origin = sub.add_parser("origin-status", help="Inspect GitHub vs Cursor Origin forge status and open PRs.")
     p_origin.add_argument("--list-prs", action="store_true", help="Also list your PRs from the active forge.")
@@ -75,7 +104,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_hook.add_argument(
         "--queue-file",
         type=Path,
-        default=Path.home() / ".config" / "pstack" / "bot-ui" / "failed-events.jsonl",
+        default=default_failed_queue_path(),
+        help="Path to local JSONL fallback queue for failed dispatches.",
+    )
+    drain_group = p_hook.add_mutually_exclusive_group()
+    drain_group.add_argument(
+        "--drain-failed",
+        dest="drain_on_start",
+        action="store_true",
+        default=True,
+        help="Drain queued events from --queue-file on startup (default).",
+    )
+    drain_group.add_argument(
+        "--no-drain-on-start",
+        dest="drain_on_start",
+        action="store_false",
+        help="Skip draining queued events from --queue-file on startup.",
+    )
+
+    p_drain = sub.add_parser(
+        "drain-failed",
+        help="Idempotently replay queued webhook events from failed-events.jsonl.",
+    )
+    p_drain.add_argument(
+        "--queue-file",
+        type=Path,
+        default=default_failed_queue_path(),
         help="Path to local JSONL fallback queue for failed dispatches.",
     )
 
@@ -86,16 +140,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    cfg_kwargs = {
+    cfg_kwargs: dict[str, object] = {
         "workspace": args.workspace.resolve(),
         "vertex": args.vertex,
         "gcp_project": args.gcp_project,
         "gcp_location": args.gcp_location,
+        "model": args.model,
+        "enable_sandbox": not args.no_sandbox,
     }
     if args.plugin_root is not None:
         cfg_kwargs["plugin_root"] = args.plugin_root.resolve()
 
-    config = OrchestratorConfig(**cfg_kwargs)
+    try:
+        config = OrchestratorConfig(**cfg_kwargs)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
     orch = PstackOrchestrator(config)
 
     try:
@@ -120,11 +181,11 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
 
         if args.command == "run":
-            asyncio.run(orch.run_task(args.prompt, playbook=args.playbook))
+            run_async(orch.run_task(args.prompt, playbook=args.playbook))
             return 0
 
         if args.command == "autopilot":
-            res = asyncio.run(
+            res = run_async(
                 orch.run_autopilot_loop(
                     goal=args.goal,
                     verify_cmd=args.verify,
@@ -135,32 +196,37 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0 if res.verified else 1
 
         if args.command == "babysit":
-            asyncio.run(orch.babysit_pr(pr_number=args.pr, mode=args.mode))
+            run_async(orch.babysit_pr(pr_number=args.pr, mode=args.mode))
             return 0
 
         if args.command == "remote-kickoff":
             print(orch.build_remote_kickoff(branch=args.branch, goal=args.goal, verify_cmd=args.verify))
             return 0
 
+        if args.command == "drain-failed":
+            summary = drain_failed_events(orch, args.queue_file)
+            print(json.dumps(summary, indent=2))
+            return 0 if summary["remaining"] == 0 else 1
+
         if args.command == "webhook":
             key = load_sender_key(args.key_file)
-            server = create_webhook_server(
+            print(f"pstack Antigravity webhook server listening on http://{args.host}:{args.port}/webhook")
+            run_webhook_server(
                 host=args.host,
                 port=args.port,
                 expected_key=key,
                 orchestrator_config=config,
                 queue_file=args.queue_file,
+                drain_on_start=args.drain_on_start,
             )
-            print(f"pstack Antigravity webhook server listening on http://{args.host}:{args.port}/webhook")
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                server.shutdown()
             return 0
 
     except AntigravitySDKMissingError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    except sdk_runtime_exceptions() as exc:
+        print(format_sdk_error(exc), file=sys.stderr)
+        return 1
 
     return 1
 

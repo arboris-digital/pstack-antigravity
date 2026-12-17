@@ -9,7 +9,7 @@ Prepare a PR so a reviewer can quickly understand the intent, important files, a
 
 ## Workflow
 
-1. Resolve the target PR from the user-provided URL or current branch.
+1. Detect the repository forge (`scripts/origin-cli.sh detect` or `git remote get-url origin`) and resolve the target PR from the user-provided URL or current branch via `gh pr` (`github.com`) or `origin pr` (`origin.cursor.com`).
 2. Inspect commits, diff size, changed paths, generated files, and PR description.
 3. Identify reviewability issues: noisy commits, stale description, unrelated changes, mixed mechanical and logic changes, missing tests, or unclear reviewer entry points.
 4. Propose a plan before rewriting history or force-pushing.
@@ -17,7 +17,7 @@ Prepare a PR so a reviewer can quickly understand the intent, important files, a
 
 ## History Cleanup
 
-Only rewrite history when the user asks for it or agrees to the plan. Before rewriting:
+Only rewrite history when the user asks for it or agrees to the plan. Before rewriting (on `origin.cursor.com`, inspect the PR with `origin pr view <PR> --checks` instead of `gh pr view`):
 
 ```bash
 gh pr view <PR> --json title,headRefName,baseRefName,state,commits

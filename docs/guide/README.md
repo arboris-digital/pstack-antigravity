@@ -2,7 +2,7 @@
 
 `pstack` works best when you give Google Antigravity a clear goal and an observable check. You state what must change and how to prove that it works. `/poteto-mode` selects one of 22 playbooks, delegates code and verification to fresh Antigravity agents, and returns real evidence.
 
-This guide covers how `pstack-antigravity` works in Google Antigravity, how to set up a repository for verified runs, and which commands to run during daily engineering work.
+This guide documents `pstack-antigravity` `0.15.51-agy.2` across Antigravity CLI `1.5.32`, Antigravity Desktop App `v2.41.2`, IDE ACP extensions (`agy acp`), Hosted Remote Agents, and the `google-antigravity` Python SDK `0.1.24`. It explains how the port maps upstream `pstack` `v0.15.51` onto Antigravity, how to configure a repository for verified runs, and which commands to run during daily engineering work.
 
 ## Attribution
 
@@ -22,9 +22,9 @@ You do not need to name a playbook or list individual skills. The instruction to
 
 This guide separates into three chapters by Diátaxis mode so each page answers one kind of question:
 
-1. [01-parity-and-differences.md](./01-parity-and-differences.md) is the explanation chapter. It documents how `pstack-antigravity` maps upstream Cursor `pstack` v0.15.51 (plus bundled `cursor-team-kit` and `thermos` skills) onto Google Antigravity, where parity is exact, what remains Cursor-only, and how to pick between single subagents, `swarm`, `run_workflow`, Remote Projects, and `pstack-agy`.
-2. [02-project-setup-and-verification.md](./02-project-setup-and-verification.md) is the how-to chapter. It guides you through installing the plugin, configuring model tiers and your git forge, and setting up a project verification CLI so agents prove every change against the real application.
-3. [03-commands-and-workflows.md](./03-commands-and-workflows.md) is the reference chapter. It lists daily prompts, slash commands, playbooks, native agent roles, helper scripts, and `pstack-agy` CLI subcommands for fast lookup during active work.
+1. [01-parity-and-differences.md](./01-parity-and-differences.md) is the explanation chapter. It documents how `pstack-antigravity` `0.15.51-agy.2` maps upstream Cursor `pstack` `v0.15.51` (plus bundled `cursor-team-kit` and `thermos` skills) onto Google Antigravity, covers the 20-slug live model catalog, Remote Agents, `/automation` versus `/schedule`, IDE `agy acp` boundaries, and `google-antigravity` `0.1.24`, and explains how to pick the right execution mode.
+2. [02-project-setup-and-verification.md](./02-project-setup-and-verification.md) is the how-to chapter. It guides you through installing and validating the plugin, configuring live model presets and your git forge, provisioning Remote Project VMs and the Python SDK, and building a project verification CLI so agents prove every change against the real application.
+3. [03-commands-and-workflows.md](./03-commands-and-workflows.md) is the reference chapter. It lists daily prompts, slash commands, playbooks, native agent roles, Remote Agent settings, helper scripts, and `pstack-agy` CLI flags for fast lookup during active work.
 
 Read the three chapters in order during your first week with `pstack-antigravity`. After that, open any chapter on its own.
 
@@ -40,10 +40,11 @@ When you do not know which skill fits a task, run [`/poteto-help`](../../pstack-
 
 ## Quick links
 
-Use these repository documents for system diagrams, multi-tool handoff contracts, and the archived upstream guide:
+Use these repository documents for system diagrams, printable quick-reference sheets, multi-tool handoff contracts, and the archived upstream guide:
 
 - [architecture.md](../architecture.md) shows the system topology diagram and maps upstream Cursor and Grok Bot concepts to Google Antigravity.
-- [cross-harness-interop.md](../cross-harness-interop.md) defines the shared repository state and handoff steps between Cursor, Grok Bot, and Antigravity. The shared artifacts are `AGENTS.md`, `decisions.tsv`, `.pstack/resume.md`, `.pstack/plans/`, and `.agents/skills/verify-<app>/`.
+- [desk-cheat-sheet/README.md](../desk-cheat-sheet/README.md) holds the print-ready, six-page plain-English desk manual for `pstack-antigravity` across all 72 skills, 22 playbooks, and 5 agents.
+- [cross-harness-interop.md](../cross-harness-interop.md) defines the shared repository state, workspace-scoped transcript paths, and handoff steps between Cursor, Grok Bot, and Antigravity.
 - [pstack-antigravity/docs/guide/README.md](../../pstack-antigravity/docs/guide/README.md) holds the verbatim 10-chapter upstream Cursor `pstack` guide archived inside this repository.
 
 Start with [01-parity-and-differences.md](./01-parity-and-differences.md).

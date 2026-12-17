@@ -1,42 +1,57 @@
 # Set up pstack and build verification in Antigravity
 
-This chapter adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065) and [upstream setup guide](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/01-setup.md) for Google Antigravity. It walks through installing the `pstack` plugin, configuring model budgets and your git forge (GitHub or Cursor Origin), connecting the optional Python orchestrator, and building a project verification CLI before running parallel agents.
+This chapter adapts [Lauren Tan's (`@poteto`)](https://x.com/poteto) [The Complete Guide to pstack Pt. 1](https://x.com/poteto/status/2094457600259842065) and [upstream setup guide](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/01-setup.md) for Google Antigravity (`pstack-antigravity` `0.15.51-agy.2`, Antigravity CLI `1.5.32`, Desktop App `v2.41.2`). Follow these steps to install and validate the plugin, set model budgets, configure GitHub or Cursor Origin locally and in Hosted Remote Agents, connect the optional `google-antigravity` `0.1.24` Python SDK, and build a project verification CLI before running parallel agents.
 
-## Install and configure the plugin once
+## Install and validate the plugin
 
-Clone the repository from GitHub and install the plugin globally:
+Clone the repository from GitHub, validate the plugin bundle with the Antigravity CLI, and install it globally:
 
 ```bash
 git clone https://github.com/arboris-digital/pstack-antigravity.git
 cd pstack-antigravity
+agy plugin validate ./pstack-antigravity --strict --json
+agy plugin install ./pstack-antigravity
+```
+
+If you prefer a live symlinked checkout during local plugin edits, run the repository installer instead:
+
+```bash
 ./scripts/install-plugin.sh --global --symlink
 ```
 
-If you use Cursor Origin, clone from the Cursor Origin mirror instead:
+If your team hosts repositories on Cursor Origin, clone from the Cursor Origin mirror instead:
 
 ```bash
 git clone https://origin.cursor.com/arboris-digital/pstack-antigravity.git
 cd pstack-antigravity
+agy plugin validate ./pstack-antigravity --strict --json
 ./scripts/install-plugin.sh --global --symlink
 ```
 
-If you have not authenticated with Cursor Origin yet and plan to clone the Cursor Origin mirror, install the CLI via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` and run `origin auth login` first. GitHub users never need to install `origin`.
+If you have not authenticated with Cursor Origin yet and plan to clone the Cursor Origin mirror, install the CLI with `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` and run `origin auth login` first. GitHub users never need to install `origin`.
 
-### Choose global or per-repository installation
+### Choose global, built-in-only, or per-repository installation
 
 Pick the install target that matches where your sessions run:
 
-- **Global workstation install.** Run `./scripts/install-plugin.sh --global --symlink` from your `pstack-antigravity` checkout. This links `~/.gemini/config/plugins/pstack` to `pstack-antigravity/` so every local Antigravity App, Antigravity CLI, and IDE workspace loads the plugin automatically.
-- **1x quota-saver install (`--no-custom-agents`).** Custom plugin agents consume 4x Gemini quota compared to 1x standard quota on Antigravity's built-in `self` and `research` subagents (`google-antigravity/antigravity-cli#1890`). Pass `--no-custom-agents` to omit `agents/` while preserving `skills/no-comments/references/comment-sicko.md` and `skills/thermos/references/`:
+- **Global workstation install.** Run `agy plugin install ./pstack-antigravity` for a standard global install, or `./scripts/install-plugin.sh --global --symlink` to link `~/.gemini/config/plugins/pstack` directly to `pstack-antigravity/`. Every local Antigravity Desktop App, CLI, and IDE `agy acp` session loads the plugin automatically.
+- **Minimal built-in-only install (`--no-custom-agents`).** If you prefer to run without custom agent files, pass `--no-custom-agents` to omit `agents/` while keeping `skills/no-comments/references/comment-sicko.md` and `skills/thermos/references/`. Under `--no-custom-agents`, `poteto-agent` and `comment-sicko` route to Antigravity's built-in `self` subagent, and `pstack-verifier` and `thermos` reviewers route to `research`:
 
 ```bash
 ./scripts/install-plugin.sh --global --no-custom-agents
 ```
 
-`--no-custom-agents` requires a copied install and cannot be combined with `--symlink`, because stripping `agents/` must not modify your source checkout.
-- **Per-repository install for Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` (or add `--no-custom-agents` for 1x quota inside cloud VMs). This copies the plugin into `/path/to/app/.agents/plugins/pstack`. Antigravity Remote Project VMs do not read `~/.gemini/config/plugins/`, so committing `.agents/plugins/pstack` (or keeping it on your branch) lets every cloud VM load the exact same rules, agents, skills, and hooks.
+Do not combine `--no-custom-agents` with `--symlink`. Omitting `agents/` requires a copied install so your source checkout stays intact.
+- **Per-repository install for Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` (or add `--no-custom-agents` for a built-in-only cloud copy), then validate the vendored copy:
 
-If you plan to change agent model tiers locally without modifying your `pstack-antigravity` git checkout, omit `--symlink` during a global install:
+```bash
+./scripts/install-plugin.sh --repo /path/to/app
+agy plugin validate /path/to/app/.agents/plugins/pstack --strict --json
+```
+
+Antigravity Remote Project VMs do not mount your workstation's `~/.gemini/config/plugins/` directory. Committing `.agents/plugins/pstack` (or installing via `agy plugin install` inside the VM's `setup.sh`) ensures every cloud VM loads the same rules, agents, skills, and hooks.
+
+If you plan to change custom agent model tiers locally without touching your `pstack-antigravity` git working tree, install a global copy without `--symlink`:
 
 ```bash
 ./scripts/install-plugin.sh --global
@@ -44,13 +59,13 @@ If you plan to change agent model tiers locally without modifying your `pstack-a
 
 Verify that Antigravity detects the plugin on your next turn. When you open a repository with a GitHub or Cursor Origin remote or shared handoff files, the `SessionStart` hook in [session-start.mjs](../../pstack-antigravity/hooks/session-start.mjs) prints a one-line to three-line orientation note.
 
-To silence that orientation banner, set `PSTACK_SESSION_HOOK=off` in your shell environment (it also accepts `0` or `false`) or add `"sessionHook": false` to `~/.config/pstack/antigravity-models.json`.
+To silence that orientation banner, set `PSTACK_SESSION_HOOK=off` in your environment (it also accepts `0` or `false`) or add `"sessionHook": false` to `~/.config/pstack/antigravity-models.json`.
 
 ### Run `/setup-pstack` to set budgets and model tiers
 
-Open Antigravity and type `/setup-pstack`. The skill inspects your current model configuration, git forge status (`gh` and optional `origin`), Antigravity CLI readiness, and available `swarm` models via `swarm(action="models", all=true)`. It then asks you to pick a reasoning and cost budget.
+Open Antigravity and type `/setup-pstack`. The skill runs read-only checks on your current model file, git forge (`gh` and optional `origin`), Antigravity CLI login status, and live model catalog (`swarm(action="models", all=true)` or `agy models`), then asks you to pick a reasoning and cost budget.
 
-The three presets defined in [configure-models.mjs](../../pstack-antigravity/scripts/configure-models.mjs) map each native agent and panel role to an Antigravity tier:
+The three presets defined in [configure-models.mjs](../../pstack-antigravity/scripts/configure-models.mjs) assign coarse `invoke_subagent` tiers to the five native agents and exact live model slugs from Antigravity's 20-slug catalog to the five `swarmPanels` roles:
 
 | Role | `large` | `medium` | `small` |
 | --- | --- | --- | --- |
@@ -59,12 +74,13 @@ The three presets defined in [configure-models.mjs](../../pstack-antigravity/scr
 | `pstack-verifier` | `pro` | `flash` | `flash` |
 | `pstack-designer` | `inherit` | `inherit` | `flash` |
 | `comment-sicko` | `flash` | `flash` | `flash_lite` |
-| `arena runners` | `inherit`, `pro`, `flash` | `inherit`, `flash` | `inherit`, `flash` |
-| `arena cross-judge pool` | `pro`, `inherit` | `pro`, `inherit` | `flash`, `inherit` |
-| `interrogate reviewers` | `inherit`, `pro`, `flash` | `inherit`, `flash` | `flash`, `flash` |
-| `swarm workers` | `pro` | `flash` | `flash_lite` |
+| `arena runners` | `gemini-4-neon-xhigh`, `gemini-4-carbon-high`, `claude-opus-5-5-high` | `gemini-4-carbon-high`, `gemini-4-neon-high`, `claude-sonnet-5-5-high` | `gemini-4-hydrogen-high`, `gemini-4-carbon-medium`, `claude-sonnet-5-5-medium` |
+| `arena cross-judge pool` | `claude-opus-5-5-high`, `gemini-4-carbon-high`, `gemini-4-neon-xhigh` | `claude-opus-5-5-medium`, `gemini-4-carbon-high`, `claude-sonnet-5-5-high` | `claude-sonnet-5-5-medium`, `gemini-4-carbon-medium`, `gemini-4-hydrogen-high` |
+| `interrogate reviewers` | `gemini-4-neon-xhigh`, `gemini-4-carbon-high`, `claude-opus-5-5-high` | `gemini-4-carbon-high`, `gemini-4-neon-high`, `claude-sonnet-5-5-high` | `gemini-4-hydrogen-high`, `gemini-4-carbon-medium`, `claude-sonnet-5-5-medium` |
+| `trail and code review` | `claude-opus-5-5-high`, `gemini-4-carbon-high`, `gemini-4-neon-xhigh` | `claude-sonnet-5-5-high`, `gemini-4-carbon-high`, `gemini-4-neon-high` | `claude-sonnet-5-5-medium`, `gemini-4-carbon-medium`, `gemini-4-hydrogen-high` |
+| `swarm workers` | `gemini-4-neon-high`, `gemini-4-carbon-high` | `gemini-4-hydrogen-high`, `gemini-4-carbon-medium` | `gemini-4-hydrogen-medium`, `gemini-4-hydrogen-low` |
 
-You can also inspect or change budgets directly from the terminal with [configure-models.mjs](../../pstack-antigravity/scripts/configure-models.mjs):
+Inspect or update presets from the terminal with [configure-models.mjs](../../pstack-antigravity/scripts/configure-models.mjs):
 
 ```bash
 node pstack-antigravity/scripts/configure-models.mjs --show
@@ -73,11 +89,9 @@ node pstack-antigravity/scripts/configure-models.mjs --set pstack-verifier=flash
 node pstack-antigravity/scripts/configure-models.mjs --budget medium --dry-run
 ```
 
-Pass `--config <path>` if you want to store the JSON file outside `~/.config/pstack/antigravity-models.json`. Running with `--apply` writes `~/.config/pstack/antigravity-models.json` and updates the `model:` frontmatter line in each file under `pstack-antigravity/agents/`.
+`--show` on its own is strictly read-only and never creates files or mutates `updatedAt`. When you apply a preset, `configure-models.mjs` uses JSON Merge Patch semantics over `~/.config/pstack/antigravity-models.json` so user settings such as `"sessionHook": false` remain intact across budget changes, and updates only the `model:` frontmatter line in each file under `pstack-antigravity/agents/`. Pass `--config <path>` to target an alternate config file.
 
-If you installed globally with `--symlink`, check `git status` in your `pstack-antigravity` checkout after running `--apply`. Revert any unintended frontmatter edits before you commit plugin changes.
-
-Start a fresh chat after changing model tiers so Antigravity loads the updated agent definitions.
+If you installed globally with `--symlink`, check `git status` in your `pstack-antigravity` checkout after running `--apply` and revert unintended frontmatter edits before committing plugin changes. Start a fresh chat after changing model tiers so Antigravity reloads the updated agent definitions.
 
 ### Keep Cursor and Antigravity side by side
 
@@ -90,9 +104,9 @@ Cursor and Antigravity store their own plugin and model files in separate paths,
 | Model overrides | `~/.cursor/rules/pstack-models.mdc` | `~/.config/pstack/antigravity-models.json` |
 | Project verification skill | `.cursor/skills/verify-<app>/` | `.agents/skills/verify-<app>/` |
 
-Both tools read the same root `AGENTS.md`, `decisions.tsv`, `.pstack/` checkpoints, and shared GitHub or Cursor Origin branches. See [the cross-tool handoff protocol](../cross-harness-interop.md) for the complete handoff contract.
+Both tools read the same root `AGENTS.md`, `decisions.tsv`, `.pstack/` checkpoints, and shared GitHub or Cursor Origin branches. See [the cross-tool handoff protocol](../cross-harness-interop.md) for workspace-scoped transcript lookup and handoff steps.
 
-## Set up your git forge locally and in Remote Project VMs
+## Set up your git forge and Hosted Remote Agents
 
 `pstack` inspects `git remote get-url origin` and picks the forge automatically:
 
@@ -107,8 +121,6 @@ Run [origin-cli.sh](../../pstack-antigravity/scripts/origin-cli.sh) from any rep
 
 ### Set up GitHub locally and in Remote Project VMs (default)
 
-GitHub works out of the box with zero Cursor Origin dependency.
-
 On your workstation, authenticate the GitHub CLI once and verify your login:
 
 ```bash
@@ -116,21 +128,13 @@ gh auth login
 gh auth status
 ```
 
-Once `gh` is authenticated, `pstack` creates PRs with `gh pr create`, watches CI and review threads with `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` (hardened for fork-PR isolation and ANSI escape sanitization per `cursor/plugins#1194`), and merges stacks with `gh pr merge --squash`.
+Once `gh` is authenticated, `pstack` creates ready PRs with `gh pr create`, watches CI and review threads with `pstack-antigravity/skills/poteto-mode/scripts/watch-pr/watch-pr` (hardened for fork-PR isolation and ANSI escape sanitization per `cursor/plugins#1194`), and merges stacks with `gh pr merge --squash`. In Antigravity Remote Project VMs, GitHub repositories connect through native OAuth automatically with no extra forge CLI installation.
 
-In Antigravity Remote Project VMs, GitHub repositories connect through native OAuth automatically. You do not need to install extra forge binaries or credential helpers inside the VM. Before launching a Remote Project from the CLI, check that your local `agy` binary meets the `1.4.12` minimum version with [remote-dispatch.sh](../../pstack-antigravity/scripts/remote-dispatch.sh):
+### Set up Cursor Origin locally (optional)
 
-```bash
-./pstack-antigravity/scripts/remote-dispatch.sh doctor
-```
+Complete this section only if you work on repositories hosted at `origin.cursor.com`. The helper script [origin-cli.sh](../../pstack-antigravity/scripts/origin-cli.sh) searches `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, and `/opt/homebrew/bin/origin` internally so non-login shells find the binary reliably.
 
-Follow the "Assume the VM dies" rule from Lauren Tan's upstream [autopilot-full.md](../../pstack-antigravity/skills/poteto-mode/playbooks/autopilot-full.md) playbook. Push your working branch soon after starting, log each checkpoint in `decisions.tsv`, and push with `git push --force-with-lease` after every verified unit. If a VM resets overnight, a fresh session picks up from the pushed branch and decision trail without redoing finished work.
-
-### Set up Cursor Origin locally and in Remote Project VMs (optional)
-
-Complete this section only if you work on repositories hosted at `origin.cursor.com`. The helper script [origin-cli.sh](../../pstack-antigravity/scripts/origin-cli.sh) searches `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, and `/opt/homebrew/bin/origin` so non-login shells find the `origin` binary reliably.
-
-Run these commands on your workstation to detect, install, and authenticate `origin`:
+Run these commands on your workstation to detect, install, and verify `origin`:
 
 ```bash
 ./pstack-antigravity/scripts/origin-cli.sh detect --repo /path/to/app
@@ -142,23 +146,34 @@ Read the exit code of `origin-cli.sh ensure`:
 - Exit code `0` means `origin` is installed and authenticated.
 - Exit code `10` means `origin` is installed and waiting for login. Run `origin auth login` yourself in the terminal, then re-run `origin-cli.sh detect`. Never paste tokens or credentials into chat.
 
-To run any `origin` subcommand from a script or shell whose `PATH` omits `~/.local/bin`, wrap it with `exec`:
+Always invoke `origin` subcommands through `origin-cli.sh exec` or the direct binary path (`~/.local/bin/origin`), never by prepending inline `PATH=`, `HOME=`, or `PYTHONPATH=` assignments to the command line. In Antigravity CLI `1.5.30+`, POSIX command prefix allow rules match bare command prefixes, whereas commands prefixed with `PATH=`, `HOME=`, or `PYTHONPATH=` bypass prefix matching and fall back to exact-match confirmation prompts on every run:
 
 ```bash
 ./pstack-antigravity/scripts/origin-cli.sh exec pr list --author "@me" --state all --json number,status,headRef
 ```
 
-Inside each fresh Antigravity Remote Project VM working on an `origin.cursor.com` repository, complete these three steps once:
+### Provision Hosted Remote Agent VMs
 
-1. Install the binary and verify auth with `./pstack-antigravity/scripts/origin-cli.sh ensure` (or `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` if you did not install the plugin in the repo).
-2. Run `origin auth login` in the VM terminal so `git push`, `git pull`, `origin pr`, and `origin stack` work without further prompts.
-3. Verify the remote with `./pstack-antigravity/scripts/origin-cli.sh detect`.
+Hosted Remote Agents require Google AI Pro, Google AI Ultra, Gemini Team, or Google Workspace pay-as-you-go with Hosted remote agents enabled. They are not available on Free, Google AI Plus, or Gemini Enterprise on Google Cloud.
 
-## Connect the optional Antigravity Python SDK
+1. **Verify CLI version and login state.** Confirm Antigravity CLI authentication (`1.5.28+`) and run the bundled readiness doctor in [remote-dispatch.sh](../../pstack-antigravity/scripts/remote-dispatch.sh):
 
-The `sdk-orchestrator` package provides the `pstack-agy` CLI built on the `google-antigravity` Python SDK.
+```bash
+agy login --status
+./pstack-antigravity/scripts/remote-dispatch.sh doctor
+```
 
-### Install and verify `pstack-agy`
+Confirm `agyInstalled: true`, `authenticated: true`, and `agyVersion` at `1.4.12` or newer. Version `1.5.28+` enables `agy login --status` plus remote `/swarm` and `/swarm board`, `1.5.29+` supports 8 MiB file uploads, and `1.5.32` is current.
+2. **Automate VM bootstrap with `.agents/environment.json` or `/projects` `setup.sh`.** Commit `.agents/environment.json` in your repository or configure a persistent `/projects` `setup.sh` script (`1.5.25+`, stored at `/home/antigravity/env-setup.sh` inside the cloud VM) to install project dependencies, `agy plugin install`, or the Cursor Origin CLI (`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` on `origin.cursor.com` repositories) automatically when the VM boots.
+3. **Store secrets in `/credentials` (`/creds`).** Add API keys, test tokens, and forge credentials as masked Network secrets or Environment variables through `/credentials` (`/creds`, `1.5.26+`) instead of pasting secrets into prompts or shell scripts. On `origin.cursor.com` repositories without token auth in `/credentials`, run `origin auth login` once in the VM terminal and verify with `./.agents/plugins/pstack/scripts/origin-cli.sh detect`.
+4. **Pick an approval preset and keep uploads within VM limits.** Choose `proceed-in-sandbox` for sandboxed autonomous execution or `always-proceed (turbo)` for trusted isolated VMs (`1.5.26+`). Keep direct project file uploads at or under 8 MiB per file, up to 50 files and 100 MiB total per project (`1.5.29+`), fetching larger datasets through git or `setup.sh`.
+5. **Push checkpoints early.** Follow the "Assume the VM dies" rule from [autopilot-full.md](../../pstack-antigravity/skills/poteto-mode/playbooks/autopilot-full.md). Push your working branch soon after starting, log each checkpoint in `decisions.tsv`, and push with `git push --force-with-lease` after every verified unit so a recycled VM resumes without redoing finished work.
+
+## Connect the optional Antigravity Python SDK (`0.1.24`)
+
+The `sdk-orchestrator` package provides the `pstack-agy` CLI built on `google-antigravity>=0.1.24`.
+
+### Install and authenticate `pstack-agy`
 
 Install `pstack-agy` in a Python 3.10 or newer virtual environment from the root of `pstack-antigravity`:
 
@@ -169,28 +184,50 @@ pip install --upgrade pip
 pip install -e ./sdk-orchestrator
 ```
 
-Confirm that the SDK, `agy` CLI, plugin directory, and your git forge CLI (`gh` or `origin`) are ready:
+`google-antigravity` `0.1.24` never uses consumer Google AI Pro or Google AI Ultra OAuth. Configure one of its supported SDK endpoints before running `pstack-agy`:
+
+- **Gemini Developer API (default).** Set `GEMINI_API_KEY` in your shell environment.
+- **Vertex AI or Gemini Enterprise.** Pass `--vertex --gcp-project <project-id> --gcp-location <region>` with Application Default Credentials (`gcloud auth application-default login`), or set `GOOGLE_GENAI_USE_VERTEXAI=true` or `GOOGLE_GENAI_USE_ENTERPRISE=true`. Express API keys also work, and custom Python scripts can instantiate `LiteRTAgentConfig` or `LocalOpenAIAgentConfig` for local models.
+
+Place global flags (`--workspace`, `--plugin-root`, `--model`, `--no-sandbox`, `--vertex`, `--gcp-project`, `--gcp-location`) before the subcommand. Confirm SDK `0.1.24` readiness, model resolution, `skills_paths`, `agy` CLI status, and forge detection:
 
 ```bash
-pstack-agy doctor
+pstack-agy --workspace /path/to/repo doctor
 ```
 
-On Cursor Origin repositories, you can also check PR status directly with `pstack-agy origin-status --list-prs`.
+Pass `--model <slug>` to pin an explicit Gemini SDK model slug on `LocalAgentConfig`, or pass `--no-sandbox` inside restricted Linux containers where OS-level `run_command` sandboxing cannot initialize (workspace path confinement stays active):
 
-Pass `--workspace <Path>` and `--plugin-root <Path>` before any subcommand when targeting another repository. If you route the SDK through Vertex AI instead of personal Google AI Pro or Ultra auth, add `--vertex --gcp-project <id> --gcp-location <loc>`.
+```bash
+pstack-agy --workspace /path/to/repo --model gemini-4-hydrogen --no-sandbox doctor
+pstack-agy --workspace /path/to/repo --vertex --gcp-project my-gcp-proj --gcp-location us-central1 doctor
+```
+
+To run the Tailscale webhook receiver (which drains queued failures from `failed-events.jsonl` on startup unless you pass `--no-drain-on-start`) or replay failed events manually:
+
+```bash
+pstack-agy --workspace /path/to/repo webhook \
+	--host 0.0.0.0 \
+	--port 8787 \
+	--key-file ~/.config/pstack/bot-ui/sender.key
+
+pstack-agy --workspace /path/to/repo drain-failed
+```
+
+On Cursor Origin or GitHub repositories, inspect detected forge status and open PRs with `pstack-agy --workspace /path/to/repo origin-status --list-prs`.
 
 ### Decide when to use `pstack-agy` versus the plugin alone
 
-Most daily work runs directly inside the Antigravity App or CLI with zero Python setup. Add `pstack-agy` only when you need an outer process that stays alive across sessions:
+Most daily work runs directly inside the Antigravity Desktop App or CLI with zero Python setup. Add `pstack-agy` only when you need an external API-key or Vertex daemon across sessions:
 
 | Goal | Use the Antigravity plugin alone | Add `pstack-agy` (`sdk-orchestrator`) |
 | --- | --- | --- |
 | Interactive `/poteto-mode` coding, debugging, and reviews | Yes | Not needed |
-| Parallel local slices and multi-model `/arena` or `/interrogate` panels | Yes (`swarm` and `run_workflow`) | Not needed |
-| Recurring local checks on a schedule | Yes (`/schedule` and `/goal`) | Optional |
-| Headless overnight loop that retries until a shell command exits `0` | No | Yes (`pstack-agy autopilot`) |
+| Parallel local slices and multi-model `/arena` or `/interrogate` panels | Yes (`swarm` and `run_workflow` on App and CLI, or `invoke_subagent` on `agy acp`) | Not needed |
+| Persistent background schedules on your workstation | Yes (`/automation` in Desktop App `v2.41.2`) | Optional |
+| In-session wait timers and cron wakeups | Yes (`/schedule` and `/goal`) | Not needed |
+| Headless API-key or Vertex loop that retries until a shell command exits `0` | No | Yes (`pstack-agy autopilot`) |
 | Scripted PR babysitting or Remote Project kickoff generation from CI or cron | No | Yes (`pstack-agy babysit` and `pstack-agy remote-kickoff`) |
-| Custom Tailscale web dashboard that triggers agent turns via HTTP webhooks | No | Yes (`pstack-agy webhook` with `/make-bot-ui`) |
+| Custom Tailscale web dashboard that triggers agent turns via HTTP webhooks | No | Yes (`pstack-agy webhook` and `pstack-agy drain-failed` with `/make-bot-ui`) |
 
 See [the SDK orchestrator README](../../sdk-orchestrator/README.md) for full subcommand examples.
 
@@ -224,7 +261,7 @@ mkdir -p .cursor/skills
 ln -s ../../.agents/skills/verify-<app> .cursor/skills/verify-<app>
 ```
 
-If your repository already has a working `.cursor/skills/verify-<app>/` skill from Cursor, move it once or link it into `.agents/skills/`:
+If your repository already has a working `.cursor/skills/verify-<app>/` skill from Cursor, link it into `.agents/skills/`:
 
 ```bash
 mkdir -p .agents/skills
@@ -249,7 +286,7 @@ During a maintenance pass, the skill checks index hygiene, launches one read-onl
 - **`changed`.** At most one PR ships proven doc or script fixes inside `verify-<app>/`.
 - **`blocked`.** A prerequisite or broken base prevented full coverage, reported with exact commands.
 
-Attach `/maintain-verification-skill` to a recurring `/schedule` routine (for example every weekday morning) so your feature map stays accurate without manual upkeep.
+Attach `/maintain-verification-skill` to a persistent Desktop App `/automation` schedule (choosing **New conversation each run** every weekday morning) so your feature map stays accurate in the background, or use `/schedule` when running periodic checks inside an active chat session.
 
 ## Prepare a repository for multi-tool work
 
@@ -259,7 +296,7 @@ Complete this checklist once per repository before alternating between Antigravi
 2. **Update `.gitignore` for local run state.** Ignore `decisions.tsv`, `.audit/`, `.pstack/resume.md`, and `.pstack/plans/` by default. Force-add `decisions.tsv` only when a PR reviewer needs the audit trail.
 3. **Verify your git remote and forge auth.** Confirm `git remote get-url origin` points to either `github.com` (verified with `gh auth status`) or `origin.cursor.com` (verified with `./pstack-antigravity/scripts/origin-cli.sh detect`).
 4. **Commit your shared `verify-<app>` skill.** Keep `.agents/skills/verify-<app>/` and its `.cursor/skills/verify-<app>` symlink checked in so local sessions and Remote Project VMs share one driver.
-5. **Vendor the plugin only when using Remote Projects.** Run `./scripts/install-plugin.sh --repo /path/to/app` (adding `--no-custom-agents` if you want 1x Gemini quota) on repos that execute inside cloud VMs.
-6. **Respect Antigravity step and file limits.** Keep active `update_steps` lists at 12 items or fewer and track larger checklists in `todo.md` or `.pstack/plans/<slug>.md`. When updating the plugin itself, run `node scripts/validate-plugin.mjs` (which enforces Antigravity's 24,000-byte cap on `rules/AGENTS.md` and every `SKILL.md`) and `node --test tests/plugin.test.mjs`, matching the checks in [.github/workflows/ci.yml](../../.github/workflows/ci.yml). Review [NOTICE.md](../../NOTICE.md) and [SYNC-LOG.md](../../SYNC-LOG.md) after syncing upstream updates.
+5. **Configure Remote Project VMs.** Add `.agents/environment.json` or `/projects` `setup.sh` (`/home/antigravity/env-setup.sh`), store secrets in `/credentials`, and vendor `.agents/plugins/pstack` via `./scripts/install-plugin.sh --repo /path/to/app` on repositories that execute inside cloud VMs.
+6. **Respect Antigravity step and file limits.** Keep active `update_steps` lists at 12 items or fewer and track larger checklists in `todo.md` or `.pstack/plans/<slug>.md`. When updating the plugin itself, run `agy plugin validate ./pstack-antigravity --strict --json`, `node scripts/validate-plugin.mjs`, and `node --test tests/plugin.test.mjs`, matching [.github/workflows/ci.yml](../../.github/workflows/ci.yml). Review [NOTICE.md](../../NOTICE.md) and [SYNC-LOG.md](../../SYNC-LOG.md) after syncing upstream updates.
 
-Next, read [03-commands-and-workflows.md](03-commands-and-workflows.md) for command selection tables, six complete workflows, and Antigravity pitfalls. For the full Cursor to Antigravity tool mapping, see [architecture.md](../architecture.md) and [antigravity.md](../../pstack-antigravity/docs/harness/antigravity.md).
+Next, read [03-commands-and-workflows.md](./03-commands-and-workflows.md) for command reference tables, six complete workflows, `pstack-agy` CLI flags, and Antigravity pitfalls. For the full Cursor to Antigravity mapping, see [architecture.md](../architecture.md) and [antigravity.md](../../pstack-antigravity/docs/harness/antigravity.md).

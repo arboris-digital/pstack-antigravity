@@ -8,11 +8,58 @@ from typing import Any, Optional
 
 from .origin_bridge import OriginBridge
 
+DEFAULT_SDK_MODEL = "gemini-4-hydrogen"
+CLI_SUBAGENT_TIERS = frozenset({"inherit", "pro", "flash", "flash_lite", "inherit-parent", "auto"})
+UNSUPPORTED_SDK_VENDOR_PREFIXES = ("claude-", "gpt-", "grok-")
+BUDGET_SDK_MODELS: dict[str, str] = {
+    "large": "gemini-4-carbon-high",
+    "medium": "gemini-4-hydrogen-high",
+    "small": "gemini-4-hydrogen",
+}
 
-def default_models_config_path() -> Path:
+
+def validate_sdk_model(model: str) -> str:
+    cleaned = model.strip()
+    if not cleaned:
+        raise ValueError("SDK model cannot be empty.")
+    if cleaned in CLI_SUBAGENT_TIERS:
+        raise ValueError(
+            f"Invalid SDK model '{model}'. CLI subagent tiers are not accepted by LocalAgentConfig."
+        )
+    if cleaned.startswith(UNSUPPORTED_SDK_VENDOR_PREFIXES):
+        raise ValueError(
+            f"Unsupported non-Gemini SDK model '{model}' for LocalAgentConfig."
+        )
+    return cleaned
+
+
+def _is_gemini_sdk_slug(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    cleaned = value.strip()
+    return cleaned.startswith("gemini-") and cleaned not in CLI_SUBAGENT_TIERS
+
+
+def _panel_entries(raw: Any) -> list[str]:
+    if isinstance(raw, str):
+        return [raw.strip()]
+    if isinstance(raw, list):
+        return [item.strip() for item in raw if isinstance(item, str)]
+    return []
+
+
+def _pstack_config_dir() -> Path:
     xdg = os.environ.get("XDG_CONFIG_HOME")
     base = Path(xdg) if xdg else Path.home() / ".config"
-    return base / "pstack" / "antigravity-models.json"
+    return base / "pstack"
+
+
+def default_models_config_path() -> Path:
+    return _pstack_config_dir() / "antigravity-models.json"
+
+
+def default_failed_queue_path() -> Path:
+    return _pstack_config_dir() / "bot-ui" / "failed-events.jsonl"
 
 
 def default_plugin_root() -> Path:
@@ -41,12 +88,16 @@ class OrchestratorConfig:
     gcp_project: Optional[str] = None
     gcp_location: Optional[str] = None
     forge_override: Optional[str] = None
+    model: Optional[str] = None
+    enable_sandbox: bool = True
 
     def __post_init__(self) -> None:
         if self.forge_override is not None and self.forge_override not in ("gh", "origin"):
             raise ValueError(
                 f"Invalid forge_override '{self.forge_override}'. Expected 'gh', 'origin', or None."
             )
+        if self.model is not None:
+            validate_sdk_model(self.model)
 
     def resolved_decision_log(self) -> Path:
         if self.decision_log_path is not None:
@@ -67,18 +118,47 @@ class OrchestratorConfig:
         return "Auto-detected by git remote (gh / origin)"
 
     def load_model_preferences(self) -> dict[str, Any]:
-        if self.models_config_path.exists():
-            return json.loads(self.models_config_path.read_text(encoding="utf-8"))
-        return {
-            "budget": "large",
-            "agents": {
-                "poteto-agent": "inherit",
-                "pstack-orchestrator": "pro",
-                "pstack-verifier": "pro",
-                "pstack-designer": "inherit",
-                "comment-sicko": "flash",
-            },
-        }
+        if not self.models_config_path.exists():
+            return {}
+        try:
+            parsed = json.loads(self.models_config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+
+    def resolve_sdk_model(self) -> str:
+        if self.model is not None:
+            return self.model.strip()
+
+        prefs = self.load_model_preferences()
+        sdk_override = prefs.get("sdkModel")
+        if _is_gemini_sdk_slug(sdk_override):
+            return sdk_override.strip()
+
+        panels = prefs.get("swarmPanels")
+        if isinstance(panels, dict):
+            for panel_key in ("swarm workers", "arena runners"):
+                for candidate in _panel_entries(panels.get(panel_key)):
+                    if _is_gemini_sdk_slug(candidate):
+                        return candidate
+
+        budget = prefs.get("budget")
+        if isinstance(budget, str) and budget in BUDGET_SDK_MODELS:
+            return BUDGET_SDK_MODELS[budget]
+
+        return DEFAULT_SDK_MODEL
+
+    def resolve_skills_paths(self) -> list[str]:
+        paths: list[str] = []
+        plugin_skills = self.plugin_root / "skills"
+        if plugin_skills.is_dir():
+            paths.append(str(plugin_skills))
+        workspace_skills = self.workspace / ".agents" / "skills"
+        if workspace_skills.is_dir():
+            ws_str = str(workspace_skills)
+            if ws_str not in paths:
+                paths.append(ws_str)
+        return paths
 
     def load_system_instructions(self, playbook: Optional[str] = None) -> str:
         parts: list[str] = []

@@ -1,0 +1,79 @@
+{
+  "pluginVersion": "0.15.51-agy.2",
+  "renderMs": 1368,
+  "htmlPath": "docs/desk-cheat-sheet/dist/pstack-antigravity-desk-cheat-sheet.html",
+  "pdfPath": "docs/desk-cheat-sheet/dist/pstack-antigravity-desk-cheat-sheet.pdf",
+  "domMetrics": {
+    "targetPages": 6,
+    "marginIn": 0.45,
+    "printableWIn": 7.6,
+    "printableHIn": 10.1,
+    "bodyFontPt": 9.5,
+    "minFontPt": 8.5,
+    "minFontInfo": {
+      "pt": 8.5,
+      "tag": "strong",
+      "className": "",
+      "sample": "Version 0.15.51-agy.2"
+    },
+    "maxFontPt": 18,
+    "anyPageOverflows": false,
+    "wrappedCmdPills": [],
+    "pages": [
+      {
+        "logicalPage": 1,
+        "heightPx": 922,
+        "heightIn": 9.607,
+        "printableHIn": 10.1,
+        "overflowIn": -0.493,
+        "overflows": false,
+        "fillPct": 95.1
+      },
+      {
+        "logicalPage": 2,
+        "heightPx": 928,
+        "heightIn": 9.668,
+        "printableHIn": 10.1,
+        "overflowIn": -0.432,
+        "overflows": false,
+        "fillPct": 95.7
+      },
+      {
+        "logicalPage": 3,
+        "heightPx": 885,
+        "heightIn": 9.221,
+        "printableHIn": 10.1,
+        "overflowIn": -0.879,
+        "overflows": false,
+        "fillPct": 91.3
+      },
+      {
+        "logicalPage": 4,
+        "heightPx": 938,
+        "heightIn": 9.766,
+        "printableHIn": 10.1,
+        "overflowIn": -0.334,
+        "overflows": false,
+        "fillPct": 96.7
+      },
+      {
+        "logicalPage": 5,
+        "heightPx": 911,
+        "heightIn": 9.494,
+        "printableHIn": 10.1,
+        "overflowIn": -0.606,
+        "overflows": false,
+        "fillPct": 94
+      },
+      {
+        "logicalPage": 6,
+        "heightPx": 921,
+        "heightIn": 9.595,
+        "printableHIn": 10.1,
+        "overflowIn": -0.505,
+        "overflows": false,
+        "fillPct": 95
+      }
+    ]
+  }
+}

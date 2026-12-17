@@ -8,31 +8,35 @@ description: >-
   and review threads without requiring GitHub-only users to install `origin`.
 ---
 
-# Dual-Forge Routing: GitHub (`gh`) & Cursor Origin (`origin`)
+# Dual-Forge Routing: GitHub (`gh`) and Cursor Origin (`origin`)
 
 GitHub (`gh`) and Cursor Origin (`origin`) are equal first-class git forges for `pstack` workflows in Antigravity, selected automatically from the repository's git remote. Never require Graphite (`gt`), and never require GitHub-only users to install `origin`.
 
-## 1. Discover & Verify Environment
+## 1. Discover and verify environment
 
-Always run the bundled helper first (it inspects `git remote get-url origin`, checks `gh`, and searches `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, and `/opt/homebrew/bin/origin` because non-login shells frequently omit `~/.local/bin`):
+Run the bundled helper first. It inspects `git remote get-url origin`, checks `gh`, and searches `PATH`, `~/.local/bin/origin`, `/usr/local/bin/origin`, and `/opt/homebrew/bin/origin` inside the script because non-login shells often omit `~/.local/bin`:
 
 ```bash
 <plugin_root>/scripts/origin-cli.sh detect
 ```
 
+**CLI 1.5.30+ command-prefix rule:** Never prepend inline `PATH=`, `HOME=`, or `PYTHONPATH=` environment assignments (or shell `PATH` exports) when invoking `origin` or `gh`. In Antigravity CLI `1.5.30+`, POSIX prefix allow rules match bare command prefixes, whereas inline `PATH=`, `HOME=`, or `PYTHONPATH=` assignments bypass prefix matching and trigger exact-match confirmation prompts on every command. Always invoke Cursor Origin through `<plugin_root>/scripts/origin-cli.sh exec <args...>` or the direct binary path returned in `"binary"` (for example `~/.local/bin/origin pr list ...`).
+
 Read the JSON output and route deterministically:
 - `isOriginRemote: true` (`recommendedForge: "origin"`):
-  - `installed: true`, `authStatus: "authenticated"` → Ready. Use `<plugin_root>/scripts/origin-cli.sh exec ...` (or export `PATH="$HOME/.local/bin:$PATH"` and call `origin ...`).
-  - `installed: false` (typical inside a brand-new **Antigravity Remote Project VM**):
-    1. Run `<plugin_root>/scripts/origin-cli.sh ensure` to install via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`.
-    2. Exit code `10` means `origin` is installed but not yet authenticated. **Stop cleanly and tell the user** to run `origin auth login` in this environment/VM (never ask for, print, log, or store Cursor credentials).
+  - `installed: true`, `authStatus: "authenticated"` -> Ready. Call `<plugin_root>/scripts/origin-cli.sh exec <subcommand...>` or the resolved `"binary"` path directly.
+  - `installed: false` (common inside a fresh Antigravity Remote Project VM):
+    1. Run `<plugin_root>/scripts/origin-cli.sh ensure` to install via `curl -fsSL https://downloads.cursor.com/origin/install.sh | sh` (or preconfigure the install once in `.agents/environment.json` or the persistent `/projects` `setup.sh` at `/home/antigravity/env-setup.sh` on `agy 1.5.25+`).
+    2. Exit code `10` means `origin` is installed and waiting for authentication. Stop cleanly and tell the user to complete `origin auth login` in that environment or configure masked secrets via `/credentials` (`/creds`, `agy 1.5.26+`, Network secrets and Environment variables). Never ask for, print, log, or store Cursor credentials in chat.
 - `isGitHubRemote: true` (`recommendedForge: "gh"`):
-  - Always route to `gh` and `scripts/watch-pr/watch-pr`, even if `origin` CLI happens to be installed locally.
-  - Check `ghAvailable` and `ghAuthStatus`; if unauthenticated, tell the user to run `gh auth login`. Never prompt to install `origin`.
+  - Always route to `gh` and `scripts/watch-pr/watch-pr`, even if `origin` CLI is installed locally.
+  - Check `ghAvailable` and `ghAuthStatus`. If unauthenticated, tell the user to run `gh auth login`. Never prompt to install `origin`.
 - Neither remote detected (`isOriginRemote: false`, `isGitHubRemote: false`):
   - Uses `origin` if installed and authenticated, else `gh` if available, else `none`.
 
-## 2. Standard Command Mapping (GitHub vs. Cursor Origin)
+## 2. Standard command mapping (GitHub vs. Cursor Origin)
+
+On Cursor Origin repos, run the right-hand commands via `<plugin_root>/scripts/origin-cli.sh exec pr ...` (or the direct `~/.local/bin/origin` binary path):
 
 | Operation | GitHub (`gh`) | Cursor Origin (`origin`) |
 | --- | --- | --- |
@@ -45,8 +49,9 @@ Read the JSON output and route deterministically:
 | Merge PR (bottom-up) | `gh pr merge <pr> --squash` | `origin pr merge <pr>` (or `--auto` only when verdict covers current head) |
 | Restack stacked PRs | Manual rebase + `--force-with-lease` | `origin stack restack` |
 
-## 3. Safety & Interop Rules
+## 3. Remote Project VM notes and safety rules
 
-- **Verify merges by reading back:** `origin pr merge <pr>` can queue a PR or also merge PRs below it in a stack. Always follow `playbooks/shipping.md`: land strictly bottom-up from the lowest unmerged verified PR, then confirm with `gh pr view <pr>` or `origin pr view <pr>`.
+- **Remote Agents eligibility:** Hosted Remote Agents require Google AI Pro, Google AI Ultra, Gemini Team, or Google Workspace pay-as-you-go with Hosted remote agents enabled (not Free, Google AI Plus, or Gemini Enterprise on Google Cloud).
+- **Verify merges by reading back.** `origin pr merge <pr>` can queue a PR or merge PRs below it in a stack. Follow `playbooks/shipping.md`, land bottom-up from the lowest unmerged verified PR, and confirm with `gh pr view <pr>` or `origin pr view <pr>`.
 - **Force-push only your own branch** with `git push --force-with-lease` pinned to the SHA you last pushed or took over.
-- **Keep branches & PRs compatible with Cursor and Grok Bot:** Use conventional titles (`type(scope): subject`), <=40-line briefing bodies (`Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`), and push `decisions.tsv` / `.pstack/resume.md` pointers cleanly so any Cursor, Grok Bot, or Antigravity session can pick up the exact same PR on GitHub or Origin.
+- **Keep branches and PRs compatible across Antigravity, Cursor, and Grok Bot.** Use conventional titles (`type(scope): subject`), <=40-line briefing bodies (`Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`), and push `decisions.tsv` or `.pstack/resume.md` pointers cleanly so any session can pick up the same PR on GitHub or Origin.
