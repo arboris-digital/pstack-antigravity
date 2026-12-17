@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pstack-antigravity-orchestrator"
-version = "0.1.0"
+version = "0.1.2"
 description = "Antigravity Python SDK persistent coordinator, dual-forge GitHub (gh) and Cursor Origin (origin) bridge, Remote Agent dispatcher, and Tailscale webhook server for pstack."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = [
-    "google-antigravity>=0.1.0",
+    "google-antigravity>=0.1.24",
 ]
 
 [project.urls]
