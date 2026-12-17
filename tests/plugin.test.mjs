@@ -12,6 +12,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -710,6 +711,111 @@ test("worktree-audit.sh enforces dual-forge isolation and workspace-scoped Antig
   assert.equal(wtOneRow[7], "verify-recent-chat");
   assert.equal(wtTwoRow[6], "-");
   assert.notEqual(wtTwoRow[7], "verify-recent-chat");
+
+  const noRgBinDir = join(tmpRoot, "bin-no-rg");
+  mkdirSync(noRgBinDir, { recursive: true });
+  symlinkSync(stubGh, join(noRgBinDir, "gh"));
+  symlinkSync(stubOrigin, join(noRgBinDir, "origin"));
+
+  const searchDirs = [
+    ...(process.env.PATH ?? "").split(delimiter).filter(Boolean),
+    "/usr/bin",
+    "/bin",
+    "/usr/local/bin",
+    "/opt/homebrew/bin",
+  ];
+  const coreTools = [
+    "awk",
+    "bash",
+    "cat",
+    "date",
+    "du",
+    "env",
+    "find",
+    "git",
+    "grep",
+    "head",
+    "jq",
+    "mktemp",
+    "printf",
+    "rm",
+    "sed",
+    "sh",
+    "sort",
+    "stat",
+    "tr",
+    "xargs",
+  ];
+  for (const tool of coreTools) {
+    const foundDir = searchDirs.find((dir) => existsSync(join(dir, tool)));
+    if (foundDir) {
+      symlinkSync(join(foundDir, tool), join(noRgBinDir, tool));
+    }
+  }
+  assert.equal(existsSync(join(noRgBinDir, "rg")), false);
+
+  const parseAuditRows = (output) =>
+    output
+      .trim()
+      .split(/\r?\n/)
+      .filter((line) => !line.startsWith("#") && !line.startsWith("SIZE\t"))
+      .map((line) => line.split("\t"));
+
+  const noRgAuditOut = execFileSync(WORKTREE_AUDIT, ["-b", "main", mainRepo], {
+    env: { ...baseEnv, PATH: noRgBinDir, STUB_GH_JSON: "[]" },
+    encoding: "utf8",
+  });
+  const noRgRows = parseAuditRows(noRgAuditOut);
+  const noRgWtOne = noRgRows.find((cols) => cols[8] === wtOne);
+  const noRgWtTwo = noRgRows.find((cols) => cols[8] === wtTwo);
+  assert.ok(noRgWtOne, "missing no-rg audit row for wt-one");
+  assert.ok(noRgWtTwo, "missing no-rg audit row for wt-two");
+  assert.match(noRgWtOne[6], /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(noRgWtOne[7], "verify-recent-chat");
+  assert.equal(noRgWtTwo[6], "-");
+  assert.notEqual(noRgWtTwo[7], "verify-recent-chat");
+
+  const unavailableRgDir = join(tmpRoot, "bin-unavailable-rg");
+  mkdirSync(unavailableRgDir, { recursive: true });
+  const unavailableRg = join(unavailableRgDir, "rg");
+  writeFileSync(
+    unavailableRg,
+    [
+      "#!/usr/bin/env bash",
+      'if [ "${1:-}" != "--version" ]; then',
+      '  printf "%s\\n" "$*" >> "$STUB_LOG_DIR/rg.search_called"',
+      "fi",
+      "exit 127",
+      "",
+    ].join("\n")
+  );
+  chmodSync(unavailableRg, 0o755);
+
+  const cursorSlug = mainRepo.replace(/^\//, "").replaceAll("/", "-");
+  const cursorTranscriptsDir = join(tmpHome, ".cursor/projects", cursorSlug, "agent-transcripts");
+  mkdirSync(cursorTranscriptsDir, { recursive: true });
+  const cursorTranscript = join(cursorTranscriptsDir, "cursor-chat.jsonl");
+  writeFileSync(cursorTranscript, `${JSON.stringify({ cwd: `${wtOne}/src` })}\n`);
+  utimesSync(cursorTranscript, recentDate, recentDate);
+
+  const fallbackAuditOut = execFileSync(WORKTREE_AUDIT, ["-b", "main", mainRepo], {
+    env: {
+      ...baseEnv,
+      PATH: `${unavailableRgDir}${delimiter}${noRgBinDir}`,
+      STUB_GH_JSON: "[]",
+    },
+    encoding: "utf8",
+  });
+  assert.equal(existsSync(join(logDir, "rg.search_called")), false, "grep fallback must never call rg -l");
+  const fallbackRows = parseAuditRows(fallbackAuditOut);
+  const fallbackWtOne = fallbackRows.find((cols) => cols[8] === wtOne);
+  const fallbackWtTwo = fallbackRows.find((cols) => cols[8] === wtTwo);
+  assert.ok(fallbackWtOne, "missing fallback audit row for wt-one");
+  assert.ok(fallbackWtTwo, "missing fallback audit row for wt-two");
+  assert.match(fallbackWtOne[6], /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(fallbackWtOne[7], "verify-recent-chat");
+  assert.equal(fallbackWtTwo[6], "-");
+  assert.notEqual(fallbackWtTwo[7], "verify-recent-chat");
 });
 
 test("install-plugin.sh handles --global --symlink, --repo, --no-custom-agents, and invalid flag combinations", (t) => {

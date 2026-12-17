@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import importlib.metadata
 import os
 import shutil
 import subprocess
@@ -380,7 +381,12 @@ class PstackOrchestrator:
             mod = importlib.import_module("google.antigravity")
             sdk_installed = True
             sdk_path = getattr(mod, "__file__", "") or ""
-            sdk_version = getattr(mod, "__version__", None)
+            sdk_version = getattr(mod, "__version__", None) or None
+            if sdk_version is None:
+                try:
+                    sdk_version = importlib.metadata.version("google-antigravity")
+                except importlib.metadata.PackageNotFoundError:
+                    sdk_version = None
         except ModuleNotFoundError:
             pass
 
