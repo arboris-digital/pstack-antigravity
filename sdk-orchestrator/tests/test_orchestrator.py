@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import enum
+import importlib.metadata
 import io
 import json
 import os
@@ -39,7 +40,7 @@ from pstack_orchestrator.webhook_server import (
 @contextlib.contextmanager
 def mock_antigravity_sdk(
     *,
-    version: str = "0.1.24",
+    version: Optional[str] = "0.1.24",
     attach_submodules_to_root: bool = True,
     chat_handler: Optional[Callable[[Any, str], list[str]]] = None,
 ) -> Iterator[types.SimpleNamespace]:
@@ -149,7 +150,8 @@ def mock_antigravity_sdk(
     policy_mod.deny = deny
     policy_mod.allow_all = allow_all
 
-    sdk_mod.__version__ = version
+    if version is not None:
+        sdk_mod.__version__ = version
     sdk_mod.__file__ = "/mock/site-packages/google/antigravity/__init__.py"
     sdk_mod.CapabilitiesConfig = CapabilitiesConfig
     sdk_mod.LocalAgentConfig = LocalAgentConfig
@@ -617,8 +619,15 @@ class SDKContractTests(unittest.TestCase):
             )
             orch = PstackOrchestrator(cfg)
 
-            with mock.patch.dict(os.environ, clean_env, clear=True):
+            with (
+                mock.patch.dict(os.environ, clean_env, clear=True),
+                mock.patch(
+                    "importlib.import_module",
+                    side_effect=ModuleNotFoundError("No module named 'google.antigravity'"),
+                ),
+            ):
                 doc_no_sdk = orch.doctor()
+                self.assertFalse(doc_no_sdk["sdkInstalled"])
                 self.assertIsNone(doc_no_sdk["sdk_version"])
                 self.assertEqual(doc_no_sdk["minimum_sdk_version"], "0.1.24")
                 self.assertFalse(doc_no_sdk["auth_ready"])
@@ -672,6 +681,50 @@ class SDKContractTests(unittest.TestCase):
                     doc_enterprise_express = orch.doctor()
                     self.assertTrue(doc_enterprise_express["auth"]["vertex"])
                     self.assertTrue(doc_enterprise_express["auth_ready"])
+
+    def test_doctor_falls_back_to_importlib_metadata_when_dunder_version_absent(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            orch = PstackOrchestrator(
+                OrchestratorConfig(
+                    workspace=workspace,
+                    plugin_root=repo_root / "pstack-antigravity",
+                    models_config_path=workspace / "missing.json",
+                )
+            )
+
+            with (
+                mock_antigravity_sdk(version=None) as env,
+                mock.patch("importlib.metadata.version", return_value="0.1.24") as meta_version,
+            ):
+                self.assertFalse(hasattr(env.sdk, "__version__"))
+                doc_meta = orch.doctor()
+                self.assertTrue(doc_meta["sdkInstalled"])
+                self.assertEqual(doc_meta["sdk_version"], "0.1.24")
+                meta_version.assert_called_once_with("google-antigravity")
+
+            with (
+                mock_antigravity_sdk(version=None),
+                mock.patch(
+                    "importlib.metadata.version",
+                    side_effect=importlib.metadata.PackageNotFoundError("google-antigravity"),
+                ),
+            ):
+                doc_pkg_missing = orch.doctor()
+                self.assertTrue(doc_pkg_missing["sdkInstalled"])
+                self.assertIsNone(doc_pkg_missing["sdk_version"])
+
+            with (
+                mock_antigravity_sdk(version="0.2.0"),
+                mock.patch(
+                    "importlib.metadata.version",
+                    side_effect=importlib.metadata.PackageNotFoundError("google-antigravity"),
+                ) as unused_meta,
+            ):
+                doc_dunder = orch.doctor()
+                self.assertEqual(doc_dunder["sdk_version"], "0.2.0")
+                unused_meta.assert_not_called()
 
     def test_run_task_and_autopilot_log_sdk_and_cancelled_errors(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]

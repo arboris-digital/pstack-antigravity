@@ -69,7 +69,7 @@ jobs:
             { name: "Private key PEM", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
             {
               name: "Personal home path",
-              re: /(?:\/Users|\/home)\/(?!you\b|user\b|username\b|example\b|alice\b|bob\b|runner\b|me\b|antigravity\b)[A-Za-z0-9._-]+\//,
+              re: /(?:\/Users\/(?!you\b|user\b|username\b|example\b|alice\b|bob\b|runner\b|me\b)|\/home\/(?!you\b|user\b|username\b|example\b|alice\b|bob\b|runner\b|me\b|antigravity\b))[A-Za-z0-9._-]+\//,
             },
           ];
 

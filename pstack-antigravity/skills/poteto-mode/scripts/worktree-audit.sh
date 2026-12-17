@@ -77,12 +77,14 @@ fi
 # Transcripts dir: ~/.cursor/projects/<slugified-repo-path>/agent-transcripts.
 slug=$(printf '%s' "$main_wt" | sed 's#^/##; s#/#-#g')
 transcripts="$HOME/.cursor/projects/$slug/agent-transcripts"
+has_rg=0
+command -v rg >/dev/null 2>&1 && rg --version >/dev/null 2>&1 && has_rg=1
 agy_brains=()
 for bdir in "$HOME/.gemini/antigravity/brain" "$HOME/.gemini/antigravity-cli/brain"; do
 	[ -d "$bdir" ] && agy_brains+=("$bdir")
 done
 agy_transcripts=$(mktemp)
-if [ "${#agy_brains[@]}" -gt 0 ] && command -v rg >/dev/null 2>&1; then
+if [ "${#agy_brains[@]}" -gt 0 ]; then
 	rg_pats=()
 	while IFS= read -r cand_wt; do
 		if [ -n "$cand_wt" ] && [ "$cand_wt" != "$main_wt" ]; then
@@ -90,7 +92,11 @@ if [ "${#agy_brains[@]}" -gt 0 ] && command -v rg >/dev/null 2>&1; then
 		fi
 	done < <(git worktree list --porcelain | awk '/^worktree /{sub(/^worktree /, ""); print}')
 	if [ "${#rg_pats[@]}" -gt 0 ]; then
-		rg -l --hidden --no-ignore -g '**/.system_generated/logs/transcript.jsonl' -F "${rg_pats[@]}" "${agy_brains[@]}" > "$agy_transcripts" 2>/dev/null || true
+		if [ "$has_rg" -eq 1 ]; then
+			rg -l --hidden --no-ignore -g '**/.system_generated/logs/transcript.jsonl' -F "${rg_pats[@]}" "${agy_brains[@]}" > "$agy_transcripts" 2>/dev/null || true
+		else
+			find "${agy_brains[@]}" -path '*/.system_generated/logs/transcript.jsonl' -type f -exec grep -l -F "${rg_pats[@]}" {} + > "$agy_transcripts" 2>/dev/null || true
+		fi
 	fi
 fi
 now=$(date +%s)
@@ -135,10 +141,18 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 	wt_matches=$(
 		{
 			if [ -d "$transcripts" ]; then
-				rg -l -F -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null || true
+				if [ "$has_rg" -eq 1 ]; then
+					rg -l -F -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null || true
+				else
+					grep -r -l -F -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null || true
+				fi
 			fi
 			if [ -s "$agy_transcripts" ]; then
-				tr '\n' '\0' < "$agy_transcripts" | xargs -0 rg -l -F -e "${wt}/" -e "${wt}\"" 2>/dev/null || true
+				if [ "$has_rg" -eq 1 ]; then
+					tr '\n' '\0' < "$agy_transcripts" | xargs -0 rg -l -F -e "${wt}/" -e "${wt}\"" 2>/dev/null || true
+				else
+					tr '\n' '\0' < "$agy_transcripts" | xargs -0 grep -l -F -e "${wt}/" -e "${wt}\"" 2>/dev/null || true
+				fi
 			fi
 		}
 	)
