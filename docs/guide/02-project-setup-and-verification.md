@@ -149,7 +149,7 @@ Read the exit code of `origin-cli.sh ensure`:
 Always invoke `origin` subcommands through `origin-cli.sh exec` or the direct binary path (`~/.local/bin/origin`), never by prepending inline `PATH=`, `HOME=`, or `PYTHONPATH=` assignments to the command line. In Antigravity CLI `1.5.30+`, POSIX command prefix allow rules match bare command prefixes, whereas commands prefixed with `PATH=`, `HOME=`, or `PYTHONPATH=` bypass prefix matching and fall back to exact-match confirmation prompts on every run:
 
 ```bash
-./pstack-antigravity/scripts/origin-cli.sh exec pr list --author "@me" --state all --json number,status,headRef
+./pstack-antigravity/scripts/origin-cli.sh exec pr list --mine --state all --json number,status,headRef
 ```
 
 ### Provision Hosted Remote Agent VMs

@@ -596,6 +596,20 @@ test("worktree-audit.sh enforces dual-forge isolation and workspace-scoped Antig
     [
       "#!/usr/bin/env bash",
       'printf "%s\\n" "$*" >> "$STUB_LOG_DIR/origin.called"',
+      "has_mine=0",
+      'for arg in "$@"; do',
+      '  if [ "$arg" = "--author" ]; then',
+      '    echo "Unknown argument: author" >&2',
+      "    exit 1",
+      "  fi",
+      '  if [ "$arg" = "--mine" ]; then',
+      "    has_mine=1",
+      "  fi",
+      "done",
+      'if [ "$has_mine" -ne 1 ]; then',
+      '  echo "Missing expected --mine flag" >&2',
+      "  exit 1",
+      "fi",
       'printf \'[{"number":88,"status":"open","headRef":"feat-one"}]\'',
       "",
     ].join("\n")
@@ -631,6 +645,7 @@ test("worktree-audit.sh enforces dual-forge isolation and workspace-scoped Antig
   });
   assert.equal(existsSync(join(logDir, "origin.called")), false, "github.com remote must never invoke origin");
   assert.equal(existsSync(join(logDir, "gh.called")), true, "github.com remote must invoke gh pr list");
+  assert.match(readFileSync(join(logDir, "gh.called"), "utf8"), /--author @me/);
   assert.match(ghAuditOut, /#44\/open/);
 
   rmSync(join(logDir, "gh.called"), { force: true });
@@ -645,6 +660,9 @@ test("worktree-audit.sh enforces dual-forge isolation and workspace-scoped Antig
   });
   assert.equal(existsSync(join(logDir, "origin.called")), true, "origin.cursor.com remote must invoke origin pr list");
   assert.equal(existsSync(join(logDir, "gh.called")), false, "origin.cursor.com remote must not invoke gh pr list");
+  const originArgs = readFileSync(join(logDir, "origin.called"), "utf8");
+  assert.match(originArgs, /--mine/, "origin pr list must pass --mine");
+  assert.doesNotMatch(originArgs, /--author/, "origin pr list must not pass --author");
   assert.match(originAuditOut, /#88\/open/);
 
   execFileSync(

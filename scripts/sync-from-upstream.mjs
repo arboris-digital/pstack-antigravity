@@ -486,7 +486,9 @@ const LEAF_PATCH_RULES = [
   makeAnchorRule({
     id: "leaf-worktree-audit-forge:poteto-mode/scripts/worktree-audit.sh",
     rel: "poteto-mode/scripts/worktree-audit.sh",
-    alreadyApplied: (content) => content.includes('remote_url=$(git -C "$main_wt" remote get-url origin'),
+    alreadyApplied: (content) =>
+      content.includes('remote_url=$(git -C "$main_wt" remote get-url origin') &&
+      content.includes("origin pr list --mine"),
     required: true,
     anchor: [
       "prs=$(mktemp)",
@@ -505,7 +507,7 @@ const LEAF_PATCH_RULES = [
       'remote_url=$(git -C "$main_wt" remote get-url origin 2>/dev/null || git -C "$main_wt" remote -v 2>/dev/null || true)',
       "if printf '%s' \"$remote_url\" | grep -qi 'origin\\.cursor\\.com'; then",
       "\tif command -v origin >/dev/null 2>&1 \\",
-      '\t\t&& raw=$(origin pr list --author "@me" --state all --limit 1000 \\',
+      "\t\t&& raw=$(origin pr list --mine --state all --limit 1000 \\",
       "\t\t\t--json number,status,headRef 2>/dev/null); then",
       '\t\tprintf \'%s\' "$raw" | jq \'[.[] | {number, state: .status, head: .headRef}]\' > "$prs" 2>/dev/null',
       "\tfi",

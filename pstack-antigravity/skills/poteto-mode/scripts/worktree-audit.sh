@@ -63,7 +63,7 @@ prs=$(mktemp)
 remote_url=$(git -C "$main_wt" remote get-url origin 2>/dev/null || git -C "$main_wt" remote -v 2>/dev/null || true)
 if printf '%s' "$remote_url" | grep -qi 'origin\.cursor\.com'; then
 	if command -v origin >/dev/null 2>&1 \
-		&& raw=$(origin pr list --author "@me" --state all --limit 1000 \
+		&& raw=$(origin pr list --mine --state all --limit 1000 \
 			--json number,status,headRef 2>/dev/null); then
 		printf '%s' "$raw" | jq '[.[] | {number, state: .status, head: .headRef}]' > "$prs" 2>/dev/null
 	fi
