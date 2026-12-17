@@ -3,7 +3,7 @@
   "upstreamPath": "pstack",
   "upstreamVersion": "0.15.51",
   "upstreamCommit": "a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e",
-  "syncedAt": "2026-12-05T12:15:40.818Z",
+  "syncedAt": "2026-12-17T04:54:49.460Z",
   "copiedSkills": 58,
   "preservedAdaptedSkills": 2,
   "prunedSkills": [],
@@ -31,10 +31,15 @@
     "interrogate/SKILL.md",
     "recall/SKILL.md",
     "show-me-your-work/SKILL.md",
+    "reflect/SKILL.md",
     "automate-me/SKILL.md",
     "no-prose/SKILL.md",
     "poteto-mode/playbooks/eval.md",
     "poteto-mode/playbooks/session-pickup.md",
+    "fix-ci/SKILL.md",
+    "make-pr-easy-to-review/SKILL.md",
+    "thermo-nuclear-review/SKILL.md",
+    "thermos/references/thermo-nuclear-review-subagent.md",
     "thermos/SKILL.md",
     "poteto-mode/scripts/worktree-audit.sh"
   ],
@@ -56,8 +61,8 @@
       "files": 6
     },
     "AskQuestion": {
-      "matches": 3,
-      "files": 2
+      "matches": 1,
+      "files": 1
     }
   }
 }

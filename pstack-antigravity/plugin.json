@@ -1,8 +1,20 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "pstack",
   "displayName": "pstack for Antigravity",
-  "version": "0.15.51-agy.1",
+  "version": "0.15.51-agy.2",
   "description": "Antigravity-native port of Lauren Tan's pstack: rigorous engineering workflows, 22 playbooks, 24 principles, dual-forge GitHub (gh) & Cursor Origin (origin) integration, Antigravity Remote Projects, native Swarm/Workflow orchestration, and Grok/Cursor cross-harness interop.",
+  "license": "MIT",
+  "keywords": [
+    "pstack",
+    "poteto-mode",
+    "engineering-workflows",
+    "code-review",
+    "verification",
+    "swarm",
+    "github",
+    "cursor-origin"
+  ],
   "logo": "assets/logo.png",
   "author": {
     "name": "Lauren Tan (upstream pstack) + Antigravity port",

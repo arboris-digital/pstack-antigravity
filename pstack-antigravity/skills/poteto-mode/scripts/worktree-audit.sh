@@ -11,7 +11,7 @@
 #   origin/HEAD is the remote's default branch, not necessarily the branch PRs
 #   merge into; pass -b when they differ.
 set -u
-export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
+export PATH="$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin"
 
 base=""
 while [ $# -gt 0 ]; do
@@ -60,12 +60,16 @@ fi
 # state. Origin when its CLI can read this repo's PRs, otherwise gh. Empty when
 # neither can.
 prs=$(mktemp)
-if command -v origin >/dev/null 2>&1 \
-	&& raw=$(origin pr list --author "@me" --state all --limit 1000 \
-		--json number,status,headRef 2>/dev/null); then
-	printf '%s' "$raw" | jq '[.[] | {number, state: .status, head: .headRef}]' > "$prs" 2>/dev/null
-elif raw=$(gh pr list --author "@me" --state all --limit 1000 \
-	--json number,state,headRefName 2>/dev/null); then
+remote_url=$(git -C "$main_wt" remote get-url origin 2>/dev/null || git -C "$main_wt" remote -v 2>/dev/null || true)
+if printf '%s' "$remote_url" | grep -qi 'origin\.cursor\.com'; then
+	if command -v origin >/dev/null 2>&1 \
+		&& raw=$(origin pr list --author "@me" --state all --limit 1000 \
+			--json number,status,headRef 2>/dev/null); then
+		printf '%s' "$raw" | jq '[.[] | {number, state: .status, head: .headRef}]' > "$prs" 2>/dev/null
+	fi
+elif command -v gh >/dev/null 2>&1 \
+	&& raw=$(gh pr list --author "@me" --state all --limit 1000 \
+		--json number,state,headRefName 2>/dev/null); then
 	printf '%s' "$raw" | jq '[.[] | {number, state: (.state | ascii_downcase), head: .headRefName}]' > "$prs" 2>/dev/null
 fi
 [ -s "$prs" ] || echo "[]" > "$prs"
@@ -73,6 +77,22 @@ fi
 # Transcripts dir: ~/.cursor/projects/<slugified-repo-path>/agent-transcripts.
 slug=$(printf '%s' "$main_wt" | sed 's#^/##; s#/#-#g')
 transcripts="$HOME/.cursor/projects/$slug/agent-transcripts"
+agy_brains=()
+for bdir in "$HOME/.gemini/antigravity/brain" "$HOME/.gemini/antigravity-cli/brain"; do
+	[ -d "$bdir" ] && agy_brains+=("$bdir")
+done
+agy_transcripts=$(mktemp)
+if [ "${#agy_brains[@]}" -gt 0 ] && command -v rg >/dev/null 2>&1; then
+	rg_pats=()
+	while IFS= read -r cand_wt; do
+		if [ -n "$cand_wt" ] && [ "$cand_wt" != "$main_wt" ]; then
+			rg_pats+=(-e "${cand_wt}/" -e "${cand_wt}\"")
+		fi
+	done < <(git worktree list --porcelain | awk '/^worktree /{sub(/^worktree /, ""); print}')
+	if [ "${#rg_pats[@]}" -gt 0 ]; then
+		rg -l --hidden --no-ignore -g '**/.system_generated/logs/transcript.jsonl' -F "${rg_pats[@]}" "${agy_brains[@]}" > "$agy_transcripts" 2>/dev/null || true
+	fi
+fi
 now=$(date +%s)
 
 echo "# base: $base"
@@ -112,11 +132,24 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 	# Most recent chat whose transcript operated in this worktree. Match path
 	# followed by "/" or a quote so glint-482 does not match glint-482-r37.
 	last="-"; last_ts=0
-	if [ -d "$transcripts" ]; then
-		f=$(rg -l -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null \
-			| xargs stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
-		if [ -n "$f" ]; then last_ts=$(echo "$f" | awk '{print $1}')
-			last=$(fmt_day "$last_ts" 2>/dev/null); fi
+	wt_matches=$(
+		{
+			if [ -d "$transcripts" ]; then
+				rg -l -F -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null || true
+			fi
+			if [ -s "$agy_transcripts" ]; then
+				tr '\n' '\0' < "$agy_transcripts" | xargs -0 rg -l -F -e "${wt}/" -e "${wt}\"" 2>/dev/null || true
+			fi
+		}
+	)
+	if [ -n "$wt_matches" ]; then
+		f=$(printf '%s\n' "$wt_matches" | while IFS= read -r tf; do
+			[ -n "$tf" ] && stat "${stat_fmt[@]}" "$tf" 2>/dev/null
+		done | sort -rn | head -1)
+		if [ -n "$f" ]; then
+			last_ts=$(printf '%s\n' "$f" | awk '{print $1}')
+			last=$(fmt_day "$last_ts" 2>/dev/null)
+		fi
 	fi
 	recent=$([ "$last_ts" -gt 0 ] 2>/dev/null && [ $(( (now - last_ts) / 86400 )) -le 4 ] && echo yes || echo no)
 
@@ -132,4 +165,4 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 		"$size" "$age" "$merged" "$dirty" "$remote" "$pr" "$last" "$bucket" "$wt"
 done | sort -t$'\t' -k1,1 -rh
 
-rm -f "$prs"
+rm -f "$prs" "$agy_transcripts"

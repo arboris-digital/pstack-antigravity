@@ -11,7 +11,7 @@ Branch or PR CI is failing and needs a fast, iterative path to green checks.
 
 ## Workflow
 
-1. Resolve the active PR and inspect `gh pr checks --json name,bucket,state,workflow,link`.
+1. Detect the repository forge (`scripts/origin-cli.sh detect` or `git remote get-url origin`), resolve the active PR, and inspect `gh pr checks --json name,bucket,state,workflow,link` on `github.com` or `origin pr view <PR> --checks` / `origin pr checks <PR>` on `origin.cursor.com`.
 2. Inspect failed jobs and extract the first actionable error. Use GitHub Actions logs when available; otherwise use the check link to identify the failing command or service.
 3. Apply the smallest safe fix.
 4. Push, re-check the PR check set, and repeat until green.
@@ -20,7 +20,7 @@ Branch or PR CI is failing and needs a fast, iterative path to green checks.
 
 - Fix one actionable failure at a time.
 - Prefer minimal, low-risk changes before broader refactors.
-- Keep `gh pr checks` as the source of truth for overall PR CI state.
+- Keep `gh pr checks` (on `github.com`) or `origin pr checks` / `origin pr view <PR> --checks` (on `origin.cursor.com`) as the source of truth for overall PR CI state.
 
 ## Output
 

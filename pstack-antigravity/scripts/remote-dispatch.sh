@@ -1,9 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
+export PATH="$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+sanitize_single_line() {
+  printf '%s' "$1" \
+    | tr -d '\000-\010\013\014\016-\037\177' \
+    | tr '\r\n\t' '   '
+}
+
+json_escape() {
+  sanitize_single_line "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+trim_single_line() {
+  sanitize_single_line "$1" | sed 's/^ *//; s/ *$//'
+}
 
 cmd_doctor() {
   local agy_bin=""
@@ -12,16 +26,31 @@ cmd_doctor() {
   fi
 
   local agy_version="not_installed"
+  local authenticated="false"
+  local auth_status="not_installed"
   if [ -n "$agy_bin" ]; then
-    agy_version="$("$agy_bin" --version 2>/dev/null | head -n 1 || echo "unknown")"
+    agy_version="$(trim_single_line "$("$agy_bin" --version 2>/dev/null | head -n 1 || echo "unknown")")"
+    [ -z "$agy_version" ] && agy_version="unknown"
+
+    local login_out=""
+    if login_out="$("$agy_bin" login --status 2>&1)"; then
+      authenticated="true"
+      auth_status="$(trim_single_line "$login_out")"
+      [ -z "$auth_status" ] && auth_status="authenticated"
+    else
+      auth_status="$(trim_single_line "$login_out")"
+      [ -z "$auth_status" ] && auth_status="unauthenticated"
+    fi
   fi
 
   printf '{\n'
   printf '  "agyInstalled": %s,\n' "$([ -n "$agy_bin" ] && echo true || echo false)"
-  printf '  "agyBinary": "%s",\n' "$agy_bin"
-  printf '  "agyVersion": "%s",\n' "$agy_version"
+  printf '  "agyBinary": "%s",\n' "$(json_escape "$agy_bin")"
+  printf '  "agyVersion": "%s",\n' "$(json_escape "$agy_version")"
   printf '  "minimumVersionForRemoteAgent": "1.4.12",\n'
-  printf '  "pluginRoot": "%s"\n' "$PLUGIN_ROOT"
+  printf '  "authenticated": %s,\n' "$authenticated"
+  printf '  "authStatus": "%s",\n' "$(json_escape "$auth_status")"
+  printf '  "pluginRoot": "%s"\n' "$(json_escape "$PLUGIN_ROOT")"
   printf '}\n'
 }
 
@@ -30,13 +59,14 @@ cmd_kickoff() {
   local goal=""
   local verify_cmd=""
   local worker_path=".agents/plugins/pstack/skills/poteto-mode/worker.md"
+  local worker_path_explicit="false"
 
   while [ $# -gt 0 ]; do
     case "$1" in
       --branch) branch="$2"; shift 2 ;;
       --goal) goal="$2"; shift 2 ;;
       --verify) verify_cmd="$2"; shift 2 ;;
-      --worker-path) worker_path="$2"; shift 2 ;;
+      --worker-path) worker_path="$2"; worker_path_explicit="true"; shift 2 ;;
       *) echo "Unknown arg: $1" >&2; exit 2 ;;
     esac
   done
@@ -44,6 +74,14 @@ cmd_kickoff() {
   if [ -z "$goal" ]; then
     echo "error: --goal is required" >&2
     exit 2
+  fi
+
+  if [ "$worker_path_explicit" = "false" ]; then
+    local repo_root=""
+    repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    if [ ! -f "$repo_root/$worker_path" ]; then
+      echo "note: '$worker_path' is not vendored in '$repo_root'. Vendor the plugin into the repo (scripts/install-plugin.sh --repo \"$repo_root\") before pushing, or pass --worker-path <vm-path> for uploaded skills." >&2
+    fi
   fi
 
   cat <<EOF

@@ -160,7 +160,7 @@ const MODEL_PATH_REPLACEMENT =
   "`~/.config/pstack/antigravity-models.json` (with `rules/AGENTS.md` governing Antigravity model mapping)";
 const MODEL_PATH_REPLACEMENT_BARE =
   "~/.config/pstack/antigravity-models.json (with rules/AGENTS.md governing Antigravity model mapping)";
-const WORKTREE_AUDIT_PATH_SNIPPET = 'export PATH="$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"';
+const WORKTREE_AUDIT_PATH_SNIPPET = 'export PATH="$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin"';
 
 const MODEL_CONFIG_FILES = [
   "poteto-mode/SKILL.md",
@@ -214,40 +214,138 @@ const LEAF_PATCH_RULES = [
   makeAnchorRule({
     id: "leaf-transcript-path:recall/SKILL.md",
     rel: "recall/SKILL.md",
-    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    alreadyApplied: (content) =>
+      content.includes(".system_generated/logs/transcript.jsonl") &&
+      content.includes("~/.gemini/antigravity-cli/brain/<id>/"),
     required: true,
     anchor: "Transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
     replacement:
-      "In Google Antigravity, check Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (and workspace conversations under `~/.gemini/antigravity/brain/<id>/`, using `transcript_full.jsonl` only for truncated lines). For cross-harness recall from Cursor, Cursor transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
+      "In Google Antigravity, check Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` and workspace conversations under `~/.gemini/antigravity/brain/<id>/` or headless `agy`'s `~/.gemini/antigravity-cli/brain/<id>/` (shared `brain/*/` directories hold all workspaces, so verify each conversation's workspace matches the active repository first and never read unrelated workspace chats; use `transcript_full.jsonl` only for truncated lines). For cross-harness recall from Cursor, Cursor transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`,",
+  }),
+  makeAnchorRule({
+    id: "leaf-recall-forge:recall/SKILL.md",
+    rel: "recall/SKILL.md",
+    alreadyApplied: (content) => content.includes("origin.cursor.com"),
+    required: true,
+    anchor: "Take the PRs, branches, and tickets that the mining and the sweep surfaced and check them with `git` and `gh`.",
+    replacement:
+      "Take the PRs, branches, and tickets that the mining and the sweep surfaced and check them with `git` and `gh` (or `origin` / `origin pr` when `git remote get-url origin` targets `origin.cursor.com`).",
   }),
   makeAnchorRule({
     id: "leaf-transcript-path:show-me-your-work/SKILL.md",
     rel: "show-me-your-work/SKILL.md",
-    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    alreadyApplied: (content) =>
+      content.includes(".system_generated/logs/transcript.jsonl") &&
+      content.includes("~/.gemini/antigravity-cli/brain/<id>/"),
     required: true,
     anchor:
-      "Read this run's transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path).",
+      "Read this run's transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path). Don't glob across `~/.cursor/projects/*/`.",
     replacement:
-      "Read this run's transcript in Google Antigravity first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names the path).",
+      "Read this run's transcript in Google Antigravity first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/` or headless `agy`'s `~/.gemini/antigravity-cli/brain/<id>/`; do not glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names the path; do not glob across `~/.cursor/projects/*/`).",
   }),
   makeAnchorRule({
     id: "leaf-show-me-your-work-review:show-me-your-work/SKILL.md",
     rel: "show-me-your-work/SKILL.md",
-    alreadyApplied: (content) => content.includes('swarmPanels["trail and code review"]'),
+    alreadyApplied: (content) =>
+      content.includes('swarmPanels["trail and code review"]') &&
+      content.includes("claude-sonnet-5-5-high"),
     required: true,
     anchor:
       "Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
     replacement:
-      "Before handing back, spawn a reviewer on another vendor's model or a stronger tier than the one that did the work. Self-review is not a substitute, and **never** use `flash` or `flash_lite` to review work done by Neon (High) or Carbon. In Google Antigravity, explicitly call `swarm(action=\"models\")` and `swarm(action=\"add\", model=...)` pinned to `gemini-4-carbon-high` or `gemini-4-neon-xhigh` (or `claude-opus-5-5-high` for cross-vendor diversity, per `swarmPanels[\"trail and code review\"]` / `swarmPanels[\"arena cross-judge pool\"]` in `~/.config/pstack/antigravity-models.json`). Only if `swarm` is unavailable or rejects all configured models, fall back to `invoke_subagent` with `Model: \"pro\"` (never `flash`) and state why. The reviewer reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each reviewer's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
+      "Before handing back, spawn a reviewer on another vendor's model or a stronger tier than the one that did the work. Self-review is not a substitute, and **never** use `flash` or `flash_lite` to review work done by Neon (High) or Carbon. In Google Antigravity, explicitly call `swarm(action=\"models\")` and `swarm(action=\"add\", model=...)` pinned to a live `agy models` slug from `swarmPanels[\"trail and code review\"]` in `~/.config/pstack/antigravity-models.json` (such as `claude-opus-5-5-high`, `claude-sonnet-5-5-high`, `gemini-4-carbon-high`, or `gemini-4-neon-xhigh`). Only if `swarm` is unavailable or rejects all configured models, fall back to `invoke_subagent` with `Model: \"pro\"` (never `flash`) and state why. The reviewer reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each reviewer's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
+  }),
+  makeAnchorRule({
+    id: "leaf-reflect-paths:reflect/SKILL.md",
+    rel: "reflect/SKILL.md",
+    alreadyApplied: (content) => content.includes("~/.gemini/config/plugins/"),
+    required: true,
+    anchor:
+      "Never edit a skill under `plugins/cache/`. Before approval, show its destination, `.cursor/skills/<skill>/` or `~/.cursor/skills/<skill>/`. After approval, copy the skill folder there and edit the copy. Never open a PR or push.",
+    replacement:
+      "Never edit a skill inside a read-only installed plugin directory (`~/.gemini/config/plugins/`, `.agents/plugins/`, or `plugins/cache/`). Before approval, show its destination: `.agents/skills/<skill>/` or `~/.gemini/config/skills/<skill>/` in Google Antigravity (or `.cursor/skills/<skill>/` / `~/.cursor/skills/<skill>/` when cross-harness Cursor skill directories are in use). After approval, copy the skill folder there and edit the copy. Never open a PR or push.",
+  }),
+  makeAnchorRule({
+    id: "leaf-automate-me-intro:automate-me/SKILL.md",
+    rel: "automate-me/SKILL.md",
+    alreadyApplied: (content) => content.includes("Antigravity `SKILL.md` authoring"),
+    required: true,
+    anchor:
+      "This skill orchestrates three others: an inline mining pass (see step 1), Cursor's built-in `create-skill` (authoring), and the **unslop** skill (prose discipline).",
+    replacement:
+      "This skill orchestrates three parts: an inline mining pass (see step 1), Antigravity `SKILL.md` authoring (YAML `name` + `description` frontmatter under the 24,000-byte skill cap, or Cursor's `create-skill` when running in Cursor), and the **unslop** skill (prose discipline).",
+  }),
+  makeAnchorRule({
+    id: "leaf-automate-me-existing:automate-me/SKILL.md",
+    rel: "automate-me/SKILL.md",
+    alreadyApplied: (content) => content.includes("~/.gemini/config/skills/*-mode/SKILL.md"),
+    required: true,
+    anchor:
+      'Look recursively for `.cursor/skills/**/*-mode/SKILL.md` and `~/.cursor/skills/*-mode/SKILL.md` matching the user\'s handle. Mode skills can live in a personal category directory (`.cursor/skills/<handle>/`), not only at the top level. If one exists, confirm intent with `AskQuestion` (unless they already said "update my skill" or similar):',
+    replacement:
+      'Look recursively for `.agents/skills/**/*-mode/SKILL.md` and `~/.gemini/config/skills/*-mode/SKILL.md` (plus `.cursor/skills/**/*-mode/SKILL.md` and `~/.cursor/skills/*-mode/SKILL.md` in cross-harness repos) matching the user\'s handle. Mode skills can live in a personal category directory (`.agents/skills/<handle>/`), not only at the top level. If one exists, confirm intent with `ask_question` (unless they already said "update my skill" or similar):',
   }),
   makeAnchorRule({
     id: "leaf-transcript-path:automate-me/SKILL.md",
     rel: "automate-me/SKILL.md",
-    alreadyApplied: (content) => content.includes(".system_generated/logs/transcript.jsonl"),
+    alreadyApplied: (content) =>
+      content.includes(".system_generated/logs/transcript.jsonl") &&
+      content.includes("~/.gemini/antigravity-cli/brain/<id>/"),
     required: true,
     anchor: "The system prompt names the workspace's `agent-transcripts/` directory. Use only that path.",
     replacement:
-      "In Google Antigravity, check this workspace's Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (under `~/.gemini/antigravity/brain/<id>/`); for cross-harness mining in Cursor, use the workspace's `agent-transcripts/` directory named by the system prompt. Use only active-workspace paths.",
+      "In Google Antigravity, check this workspace's Antigravity transcripts first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` (and workspace-matched conversations under `~/.gemini/antigravity/brain/<id>/` or `~/.gemini/antigravity-cli/brain/<id>/`, verifying the active repository path first); for cross-harness mining in Cursor, use the workspace's `agent-transcripts/` directory named by the system prompt. Use only active-workspace paths.",
+  }),
+  makeAnchorRule({
+    id: "leaf-automate-me-ask:automate-me/SKILL.md",
+    rel: "automate-me/SKILL.md",
+    alreadyApplied: (content) => content.includes("Use the `ask_question` tool"),
+    required: true,
+    anchor:
+      "Mining misses intent that hasn't come up yet. Use the `AskQuestion` tool (structured multi-choice) rather than asking the user to type from scratch.",
+    replacement:
+      "Mining misses intent that hasn't come up yet. Use the `ask_question` tool (structured multi-choice) rather than asking the user to type from scratch.",
+  }),
+  makeAnchorRule({
+    id: "leaf-automate-me-authoring:automate-me/SKILL.md",
+    rel: "automate-me/SKILL.md",
+    alreadyApplied: (content) => content.includes("~/.gemini/config/skills/<handle>-mode/SKILL.md"),
+    required: true,
+    anchor: [
+      "Use Cursor's built-in `create-skill` skill to author the skill. Placement:",
+      "",
+      "- Path: preserve an existing mode skill's category. For a new mode, use `.cursor/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle. Otherwise default to `.cursor/skills/<handle>-mode/SKILL.md` in the project (or `~/.cursor/skills/<handle>-mode/` if the user prefers a personal skill).",
+      "- Handle: the user's first name or chosen identifier.",
+      '- Frontmatter `description`: trigger on their name + `/<handle>-mode` + "work in their style", not on generic keywords like "write code" or "review PR".',
+      "- Frontmatter formatting: follow `create-skill`'s YAML rules. Keep `description` as one YAML scalar. Quote it or use `description: >-` with indented continuation lines when punctuation or wrapping requires it.",
+      "- Frontmatter `disable-model-invocation: true` by default. Opt out only if the user explicitly wants their mode to apply on every turn.",
+      "",
+      "### 5. Iterate on prose",
+      "",
+      "Apply the **unslop** skill and `create-skill`'s writing guidelines to every line.",
+    ].join("\n"),
+    replacement: [
+      "Author an Antigravity `SKILL.md` directly (keep total size under 24,000 bytes; mirror to `.cursor/skills/` only if the repo shares skills with Cursor). Placement:",
+      "",
+      "- Path: preserve an existing mode skill's category. For a new mode, use `.agents/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle. Otherwise default to `.agents/skills/<handle>-mode/SKILL.md` in the project (or `~/.gemini/config/skills/<handle>-mode/SKILL.md` if the user prefers a personal skill; mirror to `.cursor/skills/` or `~/.cursor/skills/` only when requested for cross-harness use).",
+      "- Handle: the user's first name or chosen identifier.",
+      '- Frontmatter `description`: trigger on their name + `/<handle>-mode` + "work in their style", not on generic keywords like "write code" or "review PR".',
+      "- Frontmatter formatting: match `name` to the skill folder name (`<handle>-mode`) and keep `description` as one YAML scalar. Quote it or use `description: >-` with indented continuation lines when punctuation or wrapping requires it.",
+      "- Frontmatter `disable-model-invocation: true` by default. Opt out only if the user explicitly wants their mode to apply on every turn.",
+      "",
+      "### 5. Iterate on prose",
+      "",
+      "Apply the **unslop** and **technical-writing** skills to every line.",
+    ].join("\n"),
+  }),
+  makeAnchorRule({
+    id: "leaf-automate-me-when-not:automate-me/SKILL.md",
+    rel: "automate-me/SKILL.md",
+    alreadyApplied: (content) => content.includes("authoring-a-skill.md"),
+    required: true,
+    anchor: "- User wants a task-specific skill (not working conventions): `create-skill` alone, no mining required.",
+    replacement:
+      "- User wants a task-specific skill (not working conventions): author a focused `SKILL.md` directly (`skills/poteto-mode/playbooks/authoring-a-skill.md`), no mining required.",
   }),
   makeAnchorRule({
     id: "leaf-no-prose-paths:no-prose/SKILL.md",
@@ -290,12 +388,13 @@ const LEAF_PATCH_RULES = [
   makeAnchorRule({
     id: "leaf-eval-transcript:poteto-mode/playbooks/eval.md",
     rel: "poteto-mode/playbooks/eval.md",
-    alreadyApplied: (content) => content.includes("logAbsoluteUri"),
+    alreadyApplied: (content) =>
+      content.includes("logAbsoluteUri") && content.includes("handle.conversation_id"),
     required: true,
     anchor:
       "Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
     replacement:
-      "Read each candidate's local transcript in Google Antigravity first via `invoke_subagent`'s returned `logAbsoluteUri` at `<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`, `run_workflow`'s logged child UUID at the same path, or headless `agy`'s `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/transcript.jsonl` (never glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names this path; do not glob across `~/.cursor/projects/*/`). That crosses workspace boundaries and reads private chats from unrelated projects.",
+      "Read each candidate's local transcript in Google Antigravity first via `invoke_subagent`'s returned `logAbsoluteUri` at `<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`, `run_workflow`'s `handle.conversation_id` on `agent()` handles (`agy 1.5.26+`) at `<appDataDir>/brain/<handle.conversation_id>/.system_generated/logs/transcript.jsonl`, or headless `agy`'s `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/transcript.jsonl` (never glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names this path; do not glob across `~/.cursor/projects/*/`). That crosses workspace boundaries and reads private chats from unrelated projects.",
   }),
   makeAnchorRule({
     id: "leaf-transcript-path:poteto-mode/playbooks/session-pickup.md",
@@ -306,6 +405,62 @@ const LEAF_PATCH_RULES = [
       "A local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names the path. Do not glob across `~/.cursor/projects/*/`, that crosses workspace boundaries and reads private chats from unrelated projects)",
     replacement:
       "A local transcript in Google Antigravity first at `<Artifact Directory Path>/.system_generated/logs/transcript.jsonl` or headless `agy`'s `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` (never glob across `~/.gemini/antigravity/brain/*/` or `~/.gemini/antigravity-cli/brain/*/`), or in Cursor under the active workspace's `agent-transcripts/` directory (the system prompt names the path. Do not glob across `~/.cursor/projects/*/`, that crosses workspace boundaries and reads private chats from unrelated projects)",
+  }),
+  makeAnchorRule({
+    id: "leaf-fix-ci-step1:fix-ci/SKILL.md",
+    rel: "fix-ci/SKILL.md",
+    alreadyApplied: (content) => content.includes("origin pr view <PR> --checks"),
+    required: true,
+    anchor: "1. Resolve the active PR and inspect `gh pr checks --json name,bucket,state,workflow,link`.",
+    replacement:
+      "1. Detect the repository forge (`scripts/origin-cli.sh detect` or `git remote get-url origin`), resolve the active PR, and inspect `gh pr checks --json name,bucket,state,workflow,link` on `github.com` or `origin pr view <PR> --checks` / `origin pr checks <PR>` on `origin.cursor.com`.",
+  }),
+  makeAnchorRule({
+    id: "leaf-fix-ci-guardrail:fix-ci/SKILL.md",
+    rel: "fix-ci/SKILL.md",
+    alreadyApplied: (content) => content.includes("`origin pr checks`"),
+    required: true,
+    anchor: "- Keep `gh pr checks` as the source of truth for overall PR CI state.",
+    replacement:
+      "- Keep `gh pr checks` (on `github.com`) or `origin pr checks` / `origin pr view <PR> --checks` (on `origin.cursor.com`) as the source of truth for overall PR CI state.",
+  }),
+  makeAnchorRule({
+    id: "leaf-make-pr-easy-step1:make-pr-easy-to-review/SKILL.md",
+    rel: "make-pr-easy-to-review/SKILL.md",
+    alreadyApplied: (content) => content.includes("`origin pr` (`origin.cursor.com`)"),
+    required: true,
+    anchor: "1. Resolve the target PR from the user-provided URL or current branch.",
+    replacement:
+      "1. Detect the repository forge (`scripts/origin-cli.sh detect` or `git remote get-url origin`) and resolve the target PR from the user-provided URL or current branch via `gh pr` (`github.com`) or `origin pr` (`origin.cursor.com`).",
+  }),
+  makeAnchorRule({
+    id: "leaf-make-pr-easy-history:make-pr-easy-to-review/SKILL.md",
+    rel: "make-pr-easy-to-review/SKILL.md",
+    alreadyApplied: (content) => content.includes("origin pr view <PR> --checks"),
+    required: true,
+    anchor: "Only rewrite history when the user asks for it or agrees to the plan. Before rewriting:",
+    replacement:
+      "Only rewrite history when the user asks for it or agrees to the plan. Before rewriting (on `origin.cursor.com`, inspect the PR with `origin pr view <PR> --checks` instead of `gh pr view`):",
+  }),
+  makeAnchorRule({
+    id: "leaf-thermo-nuclear-review-forge:thermo-nuclear-review/SKILL.md",
+    rel: "thermo-nuclear-review/SKILL.md",
+    alreadyApplied: (content) => content.includes("origin.cursor.com"),
+    required: true,
+    anchor:
+      "IF you have medium-to-high priority / risk findings, and there is a PR for this branch, then check the PR/MR discussion using gh/glab cli to see if there are comments from BugBot or others present.",
+    replacement:
+      "IF you have medium-to-high priority / risk findings, and there is a PR for this branch, then detect the forge (`scripts/origin-cli.sh detect` or `git remote get-url origin`) and check the PR/MR discussion using `gh`/`glab` (or `origin pr view <PR> --checks` / `origin pr` on `origin.cursor.com`) to see if there are comments from BugBot or others present.",
+  }),
+  makeAnchorRule({
+    id: "leaf-thermo-nuclear-subagent-forge:thermos/references/thermo-nuclear-review-subagent.md",
+    rel: "thermos/references/thermo-nuclear-review-subagent.md",
+    alreadyApplied: (content) => content.includes("origin.cursor.com"),
+    required: true,
+    anchor:
+      "3. After the audit, **if** there is a PR for this branch **and** you have medium-or-higher findings: use `gh` or `glab` to read PR/MR discussion. Incorporate BugBot or human threads — validate, dedupe, and attribute sourced items in your report.",
+    replacement:
+      "3. After the audit, **if** there is a PR for this branch **and** you have medium-or-higher findings: detect the forge (`scripts/origin-cli.sh detect` or `git remote get-url origin`) and use `gh`/`glab` (or `origin pr view <PR> --checks` / `origin pr` on `origin.cursor.com`) to read PR/MR discussion. Incorporate BugBot or human threads — validate, dedupe, and attribute sourced items in your report.",
   }),
   {
     id: "leaf-thermos-refs:thermos/SKILL.md",
@@ -328,15 +483,130 @@ const LEAF_PATCH_RULES = [
     anchor: "set -u\n",
     replacement: `set -u\n${WORKTREE_AUDIT_PATH_SNIPPET}\n`,
   }),
+  makeAnchorRule({
+    id: "leaf-worktree-audit-forge:poteto-mode/scripts/worktree-audit.sh",
+    rel: "poteto-mode/scripts/worktree-audit.sh",
+    alreadyApplied: (content) => content.includes('remote_url=$(git -C "$main_wt" remote get-url origin'),
+    required: true,
+    anchor: [
+      "prs=$(mktemp)",
+      "if command -v origin >/dev/null 2>&1 \\",
+      '\t&& raw=$(origin pr list --author "@me" --state all --limit 1000 \\',
+      "\t\t--json number,status,headRef 2>/dev/null); then",
+      '\tprintf \'%s\' "$raw" | jq \'[.[] | {number, state: .status, head: .headRef}]\' > "$prs" 2>/dev/null',
+      'elif raw=$(gh pr list --author "@me" --state all --limit 1000 \\',
+      "\t--json number,state,headRefName 2>/dev/null); then",
+      '\tprintf \'%s\' "$raw" | jq \'[.[] | {number, state: (.state | ascii_downcase), head: .headRefName}]\' > "$prs" 2>/dev/null',
+      "fi",
+      '[ -s "$prs" ] || echo "[]" > "$prs"',
+    ].join("\n"),
+    replacement: [
+      "prs=$(mktemp)",
+      'remote_url=$(git -C "$main_wt" remote get-url origin 2>/dev/null || git -C "$main_wt" remote -v 2>/dev/null || true)',
+      "if printf '%s' \"$remote_url\" | grep -qi 'origin\\.cursor\\.com'; then",
+      "\tif command -v origin >/dev/null 2>&1 \\",
+      '\t\t&& raw=$(origin pr list --author "@me" --state all --limit 1000 \\',
+      "\t\t\t--json number,status,headRef 2>/dev/null); then",
+      '\t\tprintf \'%s\' "$raw" | jq \'[.[] | {number, state: .status, head: .headRef}]\' > "$prs" 2>/dev/null',
+      "\tfi",
+      "elif command -v gh >/dev/null 2>&1 \\",
+      '\t&& raw=$(gh pr list --author "@me" --state all --limit 1000 \\',
+      "\t\t--json number,state,headRefName 2>/dev/null); then",
+      '\tprintf \'%s\' "$raw" | jq \'[.[] | {number, state: (.state | ascii_downcase), head: .headRefName}]\' > "$prs" 2>/dev/null',
+      "fi",
+      '[ -s "$prs" ] || echo "[]" > "$prs"',
+    ].join("\n"),
+  }),
+  makeAnchorRule({
+    id: "leaf-worktree-audit-transcripts-setup:poteto-mode/scripts/worktree-audit.sh",
+    rel: "poteto-mode/scripts/worktree-audit.sh",
+    alreadyApplied: (content) => content.includes("agy_transcripts=$(mktemp)"),
+    required: true,
+    anchor: [
+      'slug=$(printf \'%s\' "$main_wt" | sed \'s#^/##; s#/#-#g\')',
+      'transcripts="$HOME/.cursor/projects/$slug/agent-transcripts"',
+      "now=$(date +%s)",
+    ].join("\n"),
+    replacement: [
+      'slug=$(printf \'%s\' "$main_wt" | sed \'s#^/##; s#/#-#g\')',
+      'transcripts="$HOME/.cursor/projects/$slug/agent-transcripts"',
+      "agy_brains=()",
+      'for bdir in "$HOME/.gemini/antigravity/brain" "$HOME/.gemini/antigravity-cli/brain"; do',
+      '\t[ -d "$bdir" ] && agy_brains+=("$bdir")',
+      "done",
+      "agy_transcripts=$(mktemp)",
+      'if [ "${#agy_brains[@]}" -gt 0 ] && command -v rg >/dev/null 2>&1; then',
+      "\trg_pats=()",
+      "\twhile IFS= read -r cand_wt; do",
+      '\t\tif [ -n "$cand_wt" ] && [ "$cand_wt" != "$main_wt" ]; then',
+      '\t\t\trg_pats+=(-e "${cand_wt}/" -e "${cand_wt}\\"")',
+      "\t\tfi",
+      "\tdone < <(git worktree list --porcelain | awk '/^worktree /{sub(/^worktree /, \"\"); print}')",
+      '\tif [ "${#rg_pats[@]}" -gt 0 ]; then',
+      "\t\trg -l --hidden --no-ignore -g '**/.system_generated/logs/transcript.jsonl' -F \"${rg_pats[@]}\" \"${agy_brains[@]}\" > \"$agy_transcripts\" 2>/dev/null || true",
+      "\tfi",
+      "fi",
+      "now=$(date +%s)",
+    ].join("\n"),
+  }),
+  makeAnchorRule({
+    id: "leaf-worktree-audit-transcripts-lookup:poteto-mode/scripts/worktree-audit.sh",
+    rel: "poteto-mode/scripts/worktree-audit.sh",
+    alreadyApplied: (content) => content.includes("wt_matches=$("),
+    required: true,
+    anchor: [
+      '\tlast="-"; last_ts=0',
+      '\tif [ -d "$transcripts" ]; then',
+      '\t\tf=$(rg -l -e "${wt}/" -e "${wt}\\"" "$transcripts" 2>/dev/null \\',
+      '\t\t\t| xargs stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)',
+      '\t\tif [ -n "$f" ]; then last_ts=$(echo "$f" | awk \'{print $1}\')',
+      '\t\t\tlast=$(fmt_day "$last_ts" 2>/dev/null); fi',
+      "\tfi",
+    ].join("\n"),
+    replacement: [
+      '\tlast="-"; last_ts=0',
+      "\twt_matches=$(",
+      "\t\t{",
+      '\t\t\tif [ -d "$transcripts" ]; then',
+      '\t\t\t\trg -l -F -e "${wt}/" -e "${wt}\\"" "$transcripts" 2>/dev/null || true',
+      "\t\t\tfi",
+      '\t\t\tif [ -s "$agy_transcripts" ]; then',
+      '\t\t\t\ttr \'\\n\' \'\\0\' < "$agy_transcripts" | xargs -0 rg -l -F -e "${wt}/" -e "${wt}\\"" 2>/dev/null || true',
+      "\t\t\tfi",
+      "\t\t}",
+      "\t)",
+      '\tif [ -n "$wt_matches" ]; then',
+      '\t\tf=$(printf \'%s\\n\' "$wt_matches" | while IFS= read -r tf; do',
+      '\t\t\t[ -n "$tf" ] && stat "${stat_fmt[@]}" "$tf" 2>/dev/null',
+      "\t\tdone | sort -rn | head -1)",
+      '\t\tif [ -n "$f" ]; then',
+      '\t\t\tlast_ts=$(printf \'%s\\n\' "$f" | awk \'{print $1}\')',
+      '\t\t\tlast=$(fmt_day "$last_ts" 2>/dev/null)',
+      "\t\tfi",
+      "\tfi",
+    ].join("\n"),
+  }),
+  makeAnchorRule({
+    id: "leaf-worktree-audit-cleanup:poteto-mode/scripts/worktree-audit.sh",
+    rel: "poteto-mode/scripts/worktree-audit.sh",
+    alreadyApplied: (content) => content.includes('rm -f "$prs" "$agy_transcripts"'),
+    required: true,
+    anchor: 'rm -f "$prs"',
+    replacement: 'rm -f "$prs" "$agy_transcripts"',
+  }),
 ];
 
-function patchLeafSkills(outSkillsDir, dryRun) {
+function patchLeafSkills(outSkillsDir, dryRun, { syncedTeamKit = false, syncedThermos = false } = {}) {
   const patched = [];
   const contentByRel = new Map();
-  const dirtyRels = new Set();
   const ruleIdsByRel = new Map();
 
   for (const rule of LEAF_PATCH_RULES) {
+    const skillName = rule.rel.split("/")[0];
+    const owner = classifySkillOwner(skillName);
+    if (owner === "team-kit" && !syncedTeamKit) continue;
+    if (owner === "thermos" && !syncedThermos) continue;
+
     const filePath = join(outSkillsDir, rule.rel);
     if (!existsSync(filePath)) continue;
     const current = contentByRel.has(rule.rel) ? contentByRel.get(rule.rel) : readFileSync(filePath, "utf8");
@@ -344,14 +614,13 @@ function patchLeafSkills(outSkillsDir, dryRun) {
     const next = rule.apply(current);
     if (next !== current) {
       contentByRel.set(rule.rel, next);
-      dirtyRels.add(rule.rel);
       ruleIdsByRel.set(rule.rel, [...(ruleIdsByRel.get(rule.rel) ?? []), rule.id]);
     }
   }
 
-  for (const rel of dirtyRels) {
+  for (const [rel, nextContent] of contentByRel) {
     const filePath = join(outSkillsDir, rel);
-    if (writeIfChanged(filePath, contentByRel.get(rel), dryRun, ruleIdsByRel.get(rel).join(","))) {
+    if (writeIfChanged(filePath, nextContent, dryRun, ruleIdsByRel.get(rel).join(","))) {
       patched.push(rel);
     }
   }
@@ -634,12 +903,15 @@ function applyNoCommentsPatch(outSkillsDir, dryRun) {
   if (!existsSync(filePath)) return false;
 
   let content = readFileSync(filePath, "utf8");
-  if (content.includes("mark it `REVIEW`")) return true;
+  const currentStep1 =
+    "in `--no-custom-agents` built-in-only mode, spawn a `self` subagent pointed at `references/comment-sicko.md`";
+
+  if (content.includes("mark it `REVIEW`") && content.includes(currentStep1)) return true;
 
   content = replaceRequired(
     content,
     '1. Spawn `Task` with `subagent_type: "comment-sicko"`. Pass the scope. Pick each subagent\'s reasoning level for the job, per the Subagents section of the **poteto-mode** skill. Do not restate its rules.',
-    '1. Spawn `Task` with `subagent_type: "comment-sicko"` (or, in `--no-custom-agents` quota-saver mode, spawn a `research` subagent pointed at `references/comment-sicko.md`). Pass the scope. Pick each subagent\'s reasoning level for the job, per the Subagents section of the **poteto-mode** skill. Do not restate its rules.',
+    `1. Spawn \`Task\` with \`subagent_type: "comment-sicko"\` (or, ${currentStep1}). Pass the scope. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill. Do not restate its rules.`,
     "no-comments step 1"
   );
 
@@ -842,7 +1114,10 @@ function main() {
     copyTree(commentSickoSrc, commentSickoDst, dryRun);
   }
 
-  const patchedLeafSkills = patchLeafSkills(outSkillsDir, dryRun);
+  const patchedLeafSkills = patchLeafSkills(outSkillsDir, dryRun, {
+    syncedTeamKit: syncedTeamKitSkills.length > 0,
+    syncedThermos: syncedThermosSkills.length > 0,
+  });
   const carriedPatches = [];
   if (applyWatchPrPatch(outSkillsDir, dryRun)) carriedPatches.push("watch-pr-fork-and-ansi");
   if (applyNoCommentsPatch(outSkillsDir, dryRun)) carriedPatches.push("no-comments-review-category");
