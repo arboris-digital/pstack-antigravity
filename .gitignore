@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 *.egg-info/
 dist/
+!docs/desk-cheat-sheet/dist/
+!docs/desk-cheat-sheet/dist/**
 build/
 
 node_modules/

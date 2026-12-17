@@ -1,0 +1,1605 @@
+<!doctype html>
+<html lang="en" data-margin-in="0.45" data-target-pages="6">
+<head>
+<meta charset="utf-8">
+<title>pstack for Antigravity (Plain-English desk field manual)</title>
+<style>
+  @page {
+    size: letter portrait;
+    margin: 0.45in;
+    @bottom-left {
+      content: "pstack-antigravity v0.15.51-agy.2 · Plain-English desk field manual";
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 8.5pt;
+      color: #475569;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 8.5pt;
+      font-weight: 600;
+      color: #1e293b;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.32;
+    color: #0f172a;
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-page {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-page:last-of-type {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  code {
+    font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+    font-size: 8.5pt;
+  }
+
+  .cmd-pill {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 8.5pt;
+    font-weight: 600;
+    line-height: 1.28;
+    color: #0f2942;
+    background: #f1f5f9;
+    border: 0.6pt solid #cbd5e1;
+    border-radius: 2.5pt;
+    padding: 0.5pt 3.5pt;
+  }
+
+  .starter-code {
+    font-size: 8.5pt;
+    line-height: 1.32;
+    color: #1e293b;
+  }
+
+  .inline-chip {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 8.5pt;
+    line-height: 1.18;
+    color: #0f172a;
+    background: #f4f6f9;
+    border: 0.5pt solid #cbd5e1;
+    border-radius: 2pt;
+    padding: 0.2pt 2.6pt;
+    margin: 0.5pt 1.2pt 0.5pt 0;
+  }
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2pt solid #1e3a5f;
+    padding-bottom: 6pt;
+    margin-bottom: 8pt;
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: 18pt;
+    font-weight: 700;
+    letter-spacing: -0.3pt;
+    color: #0f2942;
+    line-height: 1.08;
+  }
+
+  .masthead .subtitle {
+    font-size: 10pt;
+    color: #334155;
+    margin-top: 2pt;
+  }
+
+  .masthead .meta {
+    text-align: right;
+    font-size: 8.5pt;
+    color: #334155;
+    line-height: 1.35;
+  }
+
+  .masthead .meta strong {
+    color: #0f2942;
+  }
+
+  .intro-lead {
+    margin: 0 0 9pt 0;
+    font-size: 9.5pt;
+    line-height: 1.38;
+    color: #1e293b;
+  }
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1.5pt solid #1e3a5f;
+    padding-bottom: 3pt;
+    margin-bottom: 5.5pt;
+  }
+
+  .ph-title {
+    font-size: 12.5pt;
+    font-weight: 700;
+    color: #0f2942;
+    letter-spacing: -0.15pt;
+  }
+
+  .ph-sheet {
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #475569;
+    letter-spacing: 0.2pt;
+  }
+
+  .triage-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10pt;
+  }
+
+  .triage-table th {
+    background: #1e3a5f;
+    color: #ffffff;
+    font-size: 8.5pt;
+    font-weight: 600;
+    text-align: left;
+    padding: 4.5pt 6pt;
+    border: 0.6pt solid #1e3a5f;
+  }
+
+  .triage-table td {
+    padding: 4pt 6pt;
+    border-bottom: 0.5pt solid #cbd5e1;
+    vertical-align: middle;
+    font-size: 9pt;
+    line-height: 1.3;
+  }
+
+  .triage-table tr.group-row td {
+    background: #edf2f7;
+    color: #0f2942;
+    font-weight: 700;
+    font-size: 8.8pt;
+    padding: 3.5pt 6pt;
+    border-top: 0.9pt solid #94a3b8;
+    border-bottom: 0.7pt solid #94a3b8;
+  }
+
+  .thought-cell {
+    width: 41%;
+    color: #0f172a;
+  }
+
+  .triage-table .cmd-cell {
+    width: 21%;
+  }
+
+  .starter-cell {
+    width: 38%;
+  }
+
+  .always-on-box {
+    border: 0.9pt solid #94a3b8;
+    border-left: 3.5pt solid #0f5c6e;
+    background: #f4f9fa;
+    border-radius: 2.5pt;
+    padding: 7.5pt 10pt;
+    margin-bottom: 9pt;
+  }
+
+  .always-on-title {
+    font-size: 10pt;
+    font-weight: 700;
+    color: #0f2942;
+    margin-bottom: 4pt;
+  }
+
+  .always-on-list {
+    margin: 0;
+    padding-left: 13pt;
+    font-size: 9pt;
+    line-height: 1.36;
+  }
+
+  .always-on-list li {
+    margin-bottom: 2.5pt;
+  }
+
+  .always-on-list li:last-child {
+    margin-bottom: 0;
+  }
+
+  .map-strip {
+    border-top: 0.8pt solid #cbd5e1;
+    padding-top: 6pt;
+    font-size: 8.6pt;
+    line-height: 1.38;
+    color: #334155;
+  }
+
+  .badge-key {
+    display: flex;
+    align-items: center;
+    gap: 10pt;
+    background: #f8fafc;
+    border: 0.6pt solid #cbd5e1;
+    border-radius: 2.5pt;
+    padding: 2.8pt 6pt;
+    margin-bottom: 4.5pt;
+    font-size: 8.5pt;
+    color: #1e293b;
+  }
+
+  .badge-key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4pt;
+  }
+
+  .badge {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 8.5pt;
+    font-weight: 600;
+    line-height: 1.15;
+    padding: 0.5pt 3.5pt;
+    border-radius: 2pt;
+  }
+
+  .badge-type {
+    color: #1e293b;
+    background: #ffffff;
+    border: 0.7pt solid #64748b;
+  }
+
+  .badge-auto {
+    color: #ffffff;
+    background: #0f5c6e;
+    border: 0.7pt solid #0f5c6e;
+  }
+
+  .cat-block {
+    margin-bottom: 4.5pt;
+  }
+
+  #page-2 .badge-key {
+    margin-bottom: 7.5pt;
+  }
+
+  #page-2 .cat-block {
+    margin-bottom: 9.5pt;
+  }
+
+  #page-2 .catalog-table td {
+    padding: 2.9pt 3pt;
+  }
+
+  .cat-block:last-child {
+    margin-bottom: 0;
+  }
+
+  .cat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6pt;
+    border-bottom: 1pt solid #1e3a5f;
+    padding-bottom: 1.2pt;
+    margin-bottom: 1.5pt;
+  }
+
+  .cat-title {
+    font-size: 9.2pt;
+    font-weight: 700;
+    color: #0f2942;
+    white-space: nowrap;
+  }
+
+  .cat-subtitle {
+    font-size: 8.5pt;
+    font-style: italic;
+    color: #475569;
+    text-align: right;
+  }
+
+  .catalog-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .catalog-table td {
+    padding: 1.45pt 3pt;
+    border-bottom: 0.45pt solid #e2e8f0;
+    vertical-align: top;
+    font-size: 8.5pt;
+    line-height: 1.22;
+  }
+
+  .catalog-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .catalog-table .cmd-cell {
+    padding-left: 0;
+  }
+
+  .catalog-table .badge-cell {
+    text-align: left;
+  }
+
+  .catalog-table .desc-cell {
+    color: #1e293b;
+    padding-right: 0;
+  }
+
+  .auto-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6pt;
+    margin-bottom: 5pt;
+  }
+
+  .auto-card {
+    border: 0.7pt solid #94a3b8;
+    border-top: 2pt solid #1e3a5f;
+    background: #f8fafc;
+    border-radius: 2pt;
+    padding: 4pt 6pt;
+  }
+
+  .auto-card-title {
+    font-size: 8.8pt;
+    font-weight: 700;
+    color: #0f2942;
+    margin-bottom: 1.5pt;
+  }
+
+  .auto-card p {
+    margin: 0;
+    font-size: 8.5pt;
+    line-height: 1.24;
+    color: #1e293b;
+  }
+
+  .section-bar {
+    font-size: 9.1pt;
+    font-weight: 700;
+    color: #0f2942;
+    border-bottom: 1pt solid #1e3a5f;
+    padding-bottom: 1pt;
+    margin: 4.5pt 0 2.5pt 0;
+  }
+
+  .agents-table, .playbooks-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 3.5pt;
+  }
+
+  .agents-table td, .playbooks-table td {
+    padding: 1.5pt 3.5pt;
+    border-bottom: 0.45pt solid #e2e8f0;
+    vertical-align: top;
+    font-size: 8.5pt;
+    line-height: 1.22;
+  }
+
+  .agents-table tr:last-child td, .playbooks-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .agent-name-cell {
+    width: 23%;
+    padding-left: 0 !important;
+  }
+
+  .pb-fam-cell {
+    width: 43%;
+    padding-left: 0 !important;
+  }
+
+  .pb-summary {
+    font-size: 8.5pt;
+    color: #334155;
+    margin-top: 0.4pt;
+    line-height: 1.2;
+  }
+
+  .pb-chips-cell {
+    width: 57%;
+    line-height: 1.34 !important;
+    padding-right: 0 !important;
+  }
+
+  .pillar-row {
+    border-bottom: 0.45pt solid #e2e8f0;
+    padding: 1.8pt 0;
+  }
+
+  .pillar-row:last-child {
+    border-bottom: none;
+  }
+
+  .pillar-head {
+    font-size: 8.5pt;
+    line-height: 1.2;
+    color: #1e293b;
+    margin-bottom: 1pt;
+  }
+
+  .pillar-chips {
+    line-height: 1.32;
+  }
+
+  .cc-intro {
+    margin: 0 0 4.5pt 0;
+    font-size: 9pt;
+    color: #334155;
+  }
+
+  .cc-card {
+    border: 0.65pt solid #cbd5e1;
+    border-left: 2.8pt solid #1e3a5f;
+    border-radius: 2pt;
+    padding: 4pt 7pt;
+    margin-bottom: 5pt;
+    background: #ffffff;
+  }
+
+  .cc-title {
+    font-size: 9pt;
+    font-weight: 700;
+    color: #0f2942;
+    margin-bottom: 2pt;
+  }
+
+  .cc-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .cc-table td {
+    padding: 1.5pt 3pt;
+    vertical-align: top;
+    font-size: 8.6pt;
+    line-height: 1.26;
+  }
+
+  .cc-cmd {
+    width: 21%;
+    padding-left: 0 !important;
+  }
+
+  .cc-text {
+    color: #1e293b;
+  }
+
+  .inventory-strip {
+    background: #f4f6f9;
+    border: 0.7pt solid #94a3b8;
+    border-radius: 2.5pt;
+    padding: 4.5pt 7pt;
+    margin-top: 4.5pt;
+    font-size: 8.5pt;
+    line-height: 1.28;
+    color: #0f172a;
+  }
+
+  .opt-out-line {
+    margin-top: 3.5pt;
+    font-size: 8.5pt;
+    line-height: 1.28;
+    color: #334155;
+  }
+
+  .glossary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10pt;
+    margin-bottom: 8pt;
+  }
+
+  .glossary-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .glossary-table td {
+    padding: 2.2pt 3pt;
+    border-bottom: 0.45pt solid #e2e8f0;
+    vertical-align: top;
+    font-size: 8.5pt;
+    line-height: 1.26;
+  }
+
+  .glossary-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .g-term {
+    width: 38%;
+    font-weight: 700;
+    color: #0f2942;
+    padding-left: 0 !important;
+    padding-right: 10pt !important;
+  }
+
+  .g-def {
+    width: 62%;
+    color: #1e293b;
+    padding-right: 0 !important;
+  }
+
+  .notes-box {
+    border: 1pt solid #64748b;
+    border-top: 2.5pt solid #1e3a5f;
+    border-radius: 3pt;
+    padding: 7pt 10pt 8.5pt 10pt;
+    background: #ffffff;
+  }
+
+  .notes-title {
+    font-size: 10pt;
+    font-weight: 700;
+    color: #0f2942;
+    margin-bottom: 1.5pt;
+  }
+
+  .notes-subtitle {
+    font-size: 8.5pt;
+    color: #475569;
+    margin-bottom: 5pt;
+  }
+
+  .fav-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 7pt;
+  }
+
+  .fav-table th {
+    text-align: left;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #334155;
+    padding: 1.5pt 4pt 2.5pt 4pt;
+    border-bottom: 0.8pt solid #94a3b8;
+  }
+
+  .fav-table td {
+    height: 19pt;
+    border-bottom: 0.6pt solid #cbd5e1;
+    padding: 1.5pt 4pt;
+    font-size: 8.6pt;
+    color: #475569;
+    vertical-align: bottom;
+  }
+
+  .fav-num {
+    width: 6%;
+  }
+
+  .fav-cmd {
+    width: 32%;
+    border-right: 0.6pt dashed #cbd5e1;
+  }
+
+  .fav-when {
+    width: 62%;
+  }
+
+  .notes-subhead {
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 3pt;
+  }
+
+  .note-line {
+    height: 19pt;
+    border-bottom: 0.6pt solid #cbd5e1;
+  }
+</style>
+</head>
+<body>
+
+<div class="print-page" id="page-1">
+  <header class="masthead">
+    <div>
+      <h1>pstack for Antigravity</h1>
+      <div class="subtitle">Plain-English desk field manual</div>
+    </div>
+    <div class="meta">
+      <div><strong>Version 0.15.51-agy.2</strong> &middot; 6 pages (3 double-sided sheets)</div>
+      <div>US Letter &middot; Prints cleanly in color or grayscale</div>
+    </div>
+  </header>
+
+  <p class="intro-lead">You do not need to memorize commands. Describe your goal in plain English, or pick a row below when you want a specific result. A PR (Pull Request) is a proposed code change, and CI means automated checks.</p>
+
+  <table class="triage-table">
+    <thead>
+      <tr>
+        <th>If you are thinking...</th>
+        <th>Type this</th>
+        <th>Copy-paste starter</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="group-row"><td colspan="3">Plan and clarify before building</td></tr>
+        <tr>
+          <td class="thought-cell">"My idea feels vague. Make it deeper first."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/sharpen</code></td>
+          <td class="starter-cell"><code class="starter-code">/sharpen [rough idea]</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"Teach me the real industry terms for this."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/reframe</code></td>
+          <td class="starter-cell"><code class="starter-code">/reframe [plain description]</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"Prove you understood me before coding."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/in-your-own-words</code></td>
+          <td class="starter-cell"><code class="starter-code">/in-your-own-words before you write code</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"This is big. Plan the structure first."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/architect</code></td>
+          <td class="starter-cell"><code class="starter-code">/architect [feature] before building</code></td>
+        </tr><tr class="group-row"><td colspan="3">Confused or catching up</td></tr>
+        <tr>
+          <td class="thought-cell">"Too much tech jargon. Say that plainly."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/bro</code></td>
+          <td class="starter-cell"><code class="starter-code">/bro</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"I stepped away from this same chat."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/ketchup</code></td>
+          <td class="starter-cell"><code class="starter-code">/ketchup</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"I closed my chat yesterday. Where was I?"</td>
+          <td class="cmd-cell"><code class="cmd-pill">/recall</code></td>
+          <td class="starter-cell"><code class="starter-code">/recall my work on [project or topic]</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"Help me understand how this works and why."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/teach</code></td>
+          <td class="starter-cell"><code class="starter-code">/teach me [part of the app]</code></td>
+        </tr><tr class="group-row"><td colspan="3">Compare options and check before shipping</td></tr>
+        <tr>
+          <td class="thought-cell">"Try 2 to 3 approaches and blend the best."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/arena</code></td>
+          <td class="starter-cell"><code class="starter-code">/arena [task]</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"Could this quietly break something else?"</td>
+          <td class="cmd-cell"><code class="cmd-pill">/blast-radius</code></td>
+          <td class="starter-cell"><code class="starter-code">/blast-radius of my current changes</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"Try hard to poke holes in this change."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/interrogate</code></td>
+          <td class="starter-cell"><code class="starter-code">/interrogate this change</code></td>
+        </tr><tr class="group-row"><td colspan="3">Fix PRs, teach the AI, or get unstuck</td></tr>
+        <tr>
+          <td class="thought-cell">"Automated checks (CI) failed on my PR."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/fix-ci</code></td>
+          <td class="starter-cell"><code class="starter-code">/fix-ci</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"Stop repeating this same project mistake."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/correct</code></td>
+          <td class="starter-cell"><code class="starter-code">/correct so helpers stop [mistake]</code></td>
+        </tr>
+        <tr>
+          <td class="thought-cell">"I still do not know which command fits."</td>
+          <td class="cmd-cell"><code class="cmd-pill">/poteto-help</code></td>
+          <td class="starter-cell"><code class="starter-code">/poteto-help I want to [goal]</code></td>
+        </tr>
+    </tbody>
+  </table>
+
+  <section class="always-on-box">
+    <div class="always-on-title">Already on automatically (nothing to type)</div>
+    <ul class="always-on-list">
+      <li><strong>Workflow discipline (/poteto-mode).</strong> Starts on its own for every non-trivial task. Picks a playbook and splits coding across specialist helpers.</li><li><strong>GitHub vs. Cursor Origin.</strong> Detected automatically at chat start. Uses gh for GitHub projects and origin for Cursor Origin projects.</li><li><strong>Pre-finish cleanup and proof.</strong> Trims AI bloat (/deslop), runs a normal comment audit (comment-sicko deletes pointless comments without changing app behavior), and proves real behavior.</li><li><strong>Safety pause.</strong> Stops and asks you before deploys, deleting data, force-pushing shared branches, or sending outside messages.</li>
+    </ul>
+  </section>
+
+  <div class="map-strip">
+    <strong>Inside this guide:</strong> <span><strong>Pages 2 to 3:</strong> All 48 commands grouped by goal</span> &middot; <span><strong>Page 4:</strong> What runs automatically (5 helpers, 22 playbooks, 24 principles)</span> &middot; <span><strong>Page 5:</strong> Close calls (which command to pick)</span> &middot; <span><strong>Page 6:</strong> Plain-English glossary + favorites &amp; notes</span>
+  </div>
+</div>
+
+<div class="print-page" id="page-2">
+  
+    <header class="page-header">
+      <div class="ph-title">What you type: commands by goal (Part 1 of 2)</div>
+      <div class="ph-sheet">Sheet 1 Back · Page 2</div>
+    </header>
+  <div class="badge-key">
+    <span class="badge-key-item"><span class="badge badge-type">Type /cmd</span> You type the command when you want it.</span>
+    <span class="badge-key-item"><span class="badge badge-auto">Auto or /cmd</span> Runs when relevant, or type it anytime.</span>
+  </div>
+  
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Plan and shape before building (8)</span>
+        <span class="cat-subtitle">Clarify rough ideas, pick structure, or choose the right tool before coding.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 23%;">
+          <col style="width: 13%;">
+          <col style="width: 64%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/poteto-mode</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Active by default on non-trivial work via global rules, or type it to enforce structured proof.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/poteto-help</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Ask which command or playbook fits your goal. Gives back a ready-to-send prompt.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/setup-pstack</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Set your model budget, check GitHub (gh) and Cursor Origin (origin), and check Remote Agent readiness.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/sharpen</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Make a vague idea deeper rather than bigger, then rewrite your prompt.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/reframe</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Teach you real industry terms for what you are building and rewrite your request.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/in-your-own-words</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Make the AI restate your goal in plain words so you catch misunderstandings early.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/architect</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Compare two code designs and data shapes before coding, then guide the build.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/figure-it-out</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Build a custom auditable plan when a large or unusual job fits no standard playbook.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Understand code and catch up (7)</span>
+        <span class="cat-subtitle">Cut jargon, learn how or why code works, or pick up where you left off.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 23%;">
+          <col style="width: 13%;">
+          <col style="width: 64%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/bro</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Repeat the AI's last reply in plain everyday English with zero technical jargon.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/ketchup</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Catch up on what changed in this chat since your last message plus waiting decisions.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/ketchup-video</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Same catch-up as /ketchup, delivered as a short subtitled slide video plus decisions.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/recall</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Rebuild your context in a new chat from past transcripts, live project state, and logs.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/how</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Trace how a feature runs step by step, or ask which folder should own new code.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/why</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Check project history to explain why a past decision, threshold, or workaround exists.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/teach</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Combine /how and /why into one clear, paced lesson so you truly understand the code.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Run work in parallel or in the cloud (4)</span>
+        <span class="cat-subtitle">Compare drafts, split big jobs, offload heavy runs, or keep a decision log.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 23%;">
+          <col style="width: 13%;">
+          <col style="width: 64%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/arena</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Run 2 to 3 competing drafts on the same task, pick the best base, and blend top ideas.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/swarm</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Split different independent items across parallel helpers and merge into one report.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/remote-agent-dispatch</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Run heavy builds, overnight jobs, or parallel PRs in Remote Agent cloud workspaces with your laptop closed (Google AI Pro, Google AI Ultra, Gemini Team, or Google Workspace pay-as-you-go with remote agents turned on).</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/show-me-your-work</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Log each major decision, reason, proof, and outcome in decisions.tsv for long runs.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Teach the AI and automate repeat work (6)</span>
+        <span class="cat-subtitle">Block repeated errors, update existing skills, or turn manual habits into routines.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 23%;">
+          <col style="width: 13%;">
+          <col style="width: 64%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/correct</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Stop repeated project mistakes by adding real code, type checks, lints, or tests.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/reflect</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Scan this chat transcript for lessons and propose edits to update an existing skill.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/no-prose</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Audit long AI instruction files, replace rules with checks, and trim text, checking that every cut still works.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/automate-me</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Capture your personal working style from recent transcripts into a reusable mode skill.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/automate-goal</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Interviews you to turn a repeat manual job into a goal-driven helper or skill, wired to /automation (persistent background schedules in the Antigravity desktop app) or /schedule (timers inside an active chat).</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/make-bot-ui</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Build a web dashboard on your private network whose buttons wake an automation coordinator.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+</div>
+
+<div class="print-page" id="page-3">
+  
+    <header class="page-header">
+      <div class="ph-title">What you type: commands by goal (Part 2 of 2)</div>
+      <div class="ph-sheet">Sheet 2 Front · Page 3</div>
+    </header>
+  <div class="badge-key">
+    <span class="badge-key-item"><span class="badge badge-type">Type /cmd</span> You type the command when you want it.</span>
+    <span class="badge-key-item"><span class="badge badge-auto">Auto or /cmd</span> Runs when relevant, or type it anytime.</span>
+  </div>
+  
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Review, test, and verify work (12)</span>
+        <span class="cat-subtitle">Spot hidden breakage, challenge designs, verify numbers, and prove real behavior.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 35%;">
+          <col style="width: 13%;">
+          <col style="width: 52%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/blast-radius</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Find what a small change could break outside the diff and prove safety by running code.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/interrogate</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Adversarial multi-model review. Critics try to break your change; only proven bugs survive.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/thermos</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Run both deep branch audits (/thermo-nuclear-review and code quality) together and merge results.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/thermo-nuclear-review</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Strict branch audit for bugs, breaking changes, security holes, and leftover rollout switches.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/thermo-nuclear-code-quality-review</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Harsh maintainability audit flagging giant files, weak structure, and tangled logic.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/benchmark-checklist</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Vet any performance speedup or regression number before reporting or acting on it.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/tdd</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Write a focused failing test before fixing a bug when asked or when a cheap test exists.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/create-verification-skill</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Create a project-specific skill that drives your real app like a user and captures proof.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/maintain-verification-skill</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Audit and refresh your project verification skill and feature map so live checks stay true.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/create-formal-verification-skill</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Build a formal verification skill to prove critical retries, concurrency, or state logic.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/maintain-formal-verification-skill</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Sync formal models with recent code edits and separate model drift from real bugs.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/statechart</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Run a formal verification model or proof check and draw bug paths or proof trees plainly.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Clean up code and writing (5)</span>
+        <span class="cat-subtitle">Remove AI clutter, noisy comments, and robotic phrasing before review.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 35%;">
+          <col style="width: 13%;">
+          <col style="width: 52%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/deslop</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Remove AI code bloat from your branch diff before committing. Runs automatically.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/no-comments</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Run comment-sicko to delete pointless comments directly and flag workaround code or suppressions, then fix accepted ones.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/typescript-best-practices</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Apply strict, clean TypeScript patterns when reading or editing .ts or .tsx files.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/unslop</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Strip robotic AI writing patterns, buzzwords, and filler from any document or message.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/technical-writing</code></td>
+          <td class="badge-cell"><span class="badge badge-type">Type /cmd</span></td>
+          <td class="desc-cell">Tighten docs, READMEs, PR descriptions, and commit messages for fast first-read clarity.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="cat-block">
+      <div class="cat-header">
+        <span class="cat-title">Fix and ship Pull Requests (PRs) (6)</span>
+        <span class="cat-subtitle">Route to GitHub or Cursor Origin, fix red checks or conflicts, and recap work.</span>
+      </div>
+      <table class="catalog-table">
+        <colgroup>
+          <col style="width: 35%;">
+          <col style="width: 13%;">
+          <col style="width: 52%;">
+        </colgroup>
+        <tbody>
+          
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/origin-forge</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Routes GitHub projects to gh and Cursor Origin projects to origin. Never cross-routes.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/fix-ci</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Find failing automated checks on your PR, inspect logs, and apply focused fixes.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/fix-merge-conflicts</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Resolve merge conflicts non-interactively, rebuild, run tests, and finish cleanly.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/get-pr-comments</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Fetch review comments from your active PR and summarize them into action items.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/make-pr-easy-to-review</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Clean noisy commits, sharpen PR descriptions, and add reviewer notes without behavior edits.</td>
+        </tr>
+        <tr>
+          <td class="cmd-cell"><code class="cmd-pill">/what-did-i-get-done</code></td>
+          <td class="badge-cell"><span class="badge badge-auto">Auto or /cmd</span></td>
+          <td class="desc-cell">Summarize what you built and shipped (saved commits) over a chosen time window into a crisp status update.</td>
+        </tr>
+        </tbody>
+      </table>
+    </section>
+</div>
+
+<div class="print-page" id="page-4">
+  
+    <header class="page-header">
+      <div class="ph-title">What is it doing right now? (Automatic behavior decoder)</div>
+      <div class="ph-sheet">Sheet 2 Back · Page 4</div>
+    </header>
+
+  <div class="auto-grid">
+    
+      <div class="auto-card">
+        <div class="auto-card-title">At chat start: SessionStart hook</div>
+        <p>hooks/session-start.mjs runs silently when a chat opens. It detects GitHub (gh) vs. Cursor Origin (origin) and checks for saved resume notes (decisions.tsv, .pstack/resume.md, .pstack/plans/*.md, .audit/*.tsv). Opt out with PSTACK_SESSION_HOOK=off.</p>
+      </div>
+      <div class="auto-card">
+        <div class="auto-card-title">Every task: rules/AGENTS.md &amp; safety pause</div>
+        <p>Turns on /poteto-mode for non-trivial work, delegates coding to helpers, and runs cleanup plus live proof before finishing. Proceeds on reversible steps; always stops to ask before deploys, deleted data, shared force-pushes, or outside messages.</p>
+      </div>
+  </div>
+
+  <div class="section-bar">Meet the 5 specialist helpers (subagents)</div>
+  <table class="agents-table">
+    <tbody>
+      
+      <tr>
+        <td class="agent-name-cell"><code class="cmd-pill">pstack-orchestrator</code></td>
+        <td>Top-level coordinator owning the playbook, pre-finish checks, decision log, and subagent delegation.</td>
+      </tr>
+      <tr>
+        <td class="agent-name-cell"><code class="cmd-pill">poteto-agent</code></td>
+        <td>Focused coding helper for implementation slices. Follows strict worker rules and proves its changes before reporting back.</td>
+      </tr>
+      <tr>
+        <td class="agent-name-cell"><code class="cmd-pill">pstack-verifier</code></td>
+        <td>Independent proof-checker that never wrote the code. Tests the real app or artifact and emits PASS, PASS+NOTES, or FAIL.</td>
+      </tr>
+      <tr>
+        <td class="agent-name-cell"><code class="cmd-pill">comment-sicko</code></td>
+        <td>Comment cleaner run by /no-comments and pre-finish checks. Deletes pointless comments directly and flags confusing workaround code or suppressions without touching how the app works. Normal cleanup, not an error.</td>
+      </tr>
+      <tr>
+        <td class="agent-name-cell"><code class="cmd-pill">pstack-designer</code></td>
+        <td>Workflow architect paired with /automate-goal. Interviews you to build custom helpers, skills, /automation desktop background schedules, or /schedule in-chat timers.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-bar">The 22 built-in playbooks (picked automatically to match your task)</div>
+  <table class="playbooks-table">
+    <tbody>
+      
+      <tr>
+        <td class="pb-fam-cell"><strong>Plan and build (6)</strong><div class="pb-summary">New features, bug fixes, safe restructuring, prototypes, multi-PR plans, or skill edits.</div></td>
+        <td class="pb-chips-cell"><code class="inline-chip">feature</code> <code class="inline-chip">bug-fix</code> <code class="inline-chip">refactoring</code> <code class="inline-chip">prototype</code> <code class="inline-chip">multi-phase-plan</code> <code class="inline-chip">authoring-a-skill</code></td>
+      </tr>
+      <tr>
+        <td class="pb-fam-cell"><strong>Investigate and speed up (5)</strong><div class="pb-summary">Read-only answers, live process checks, saved trace analysis, and measured speed gains.</div></td>
+        <td class="pb-chips-cell"><code class="inline-chip">investigation</code> <code class="inline-chip">runtime-forensics</code> <code class="inline-chip">trace-forensics</code> <code class="inline-chip">perf-issue</code> <code class="inline-chip">hillclimb</code></td>
+      </tr>
+      <tr>
+        <td class="pb-fam-cell"><strong>Prove quality and visual match (2)</strong><div class="pb-summary">Blinded approach comparisons or pixel-exact visual checks against a baseline.</div></td>
+        <td class="pb-chips-cell"><code class="inline-chip">eval</code> <code class="inline-chip">visual-parity</code></td>
+      </tr>
+      <tr>
+        <td class="pb-fam-cell"><strong>Ship and clean up PRs (4)</strong><div class="pb-summary">Open ready PRs (never drafts), clear checks, land green stacks, and clean worktrees.</div></td>
+        <td class="pb-chips-cell"><code class="inline-chip">opening-a-pr</code> <code class="inline-chip">babysit</code> <code class="inline-chip">shipping</code> <code class="inline-chip">worktree-cleanup</code></td>
+      </tr>
+      <tr>
+        <td class="pb-fam-cell"><strong>Run unattended and resume (5)</strong><div class="pb-summary">Drive to a done condition, run parallel PR owners, pause cleanly, or resume prior trails.</div></td>
+        <td class="pb-chips-cell"><code class="inline-chip">autonomous-run</code> <code class="inline-chip">autopilot-full</code> <code class="inline-chip">autopilot-stack</code> <code class="inline-chip">pause-safely</code> <code class="inline-chip">session-pickup</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-bar">The 24 built-in engineering principles (loaded on demand and cited in replies)</div>
+  <div class="pillars-wrap">
+    
+      <div class="pillar-row">
+        <div class="pillar-head"><strong>Core engineering (10):</strong> Keep diffs small, design data shapes first, delete dead weight before adding, put user experience first, compare prototypes, and script repeat work.</div>
+        <div class="pillar-chips"><code class="inline-chip">principle-laziness-protocol</code> <code class="inline-chip">principle-foundational-thinking</code> <code class="inline-chip">principle-redesign-from-first-principles</code> <code class="inline-chip">principle-attack-the-premise</code> <code class="inline-chip">principle-subtract-before-you-add</code> <code class="inline-chip">principle-minimize-reader-load</code> <code class="inline-chip">principle-outcome-oriented-execution</code> <code class="inline-chip">principle-experience-first</code> <code class="inline-chip">principle-exhaust-the-design-space</code> <code class="inline-chip">principle-build-the-lever</code></div>
+      </div>
+      <div class="pillar-row">
+        <div class="pillar-head"><strong>Architecture (6):</strong> Use clear data structures, validate at outer edges, make invalid states impossible, keep retries safe, delete legacy paths, and avoid shared state.</div>
+        <div class="pillar-chips"><code class="inline-chip">principle-model-the-domain</code> <code class="inline-chip">principle-boundary-discipline</code> <code class="inline-chip">principle-type-system-discipline</code> <code class="inline-chip">principle-make-operations-idempotent</code> <code class="inline-chip">principle-migrate-callers-then-delete-legacy-apis</code> <code class="inline-chip">principle-separate-before-serializing-shared-state</code></div>
+      </div>
+      <div class="pillar-row">
+        <div class="pillar-head"><strong>Verification (5):</strong> Prove behavior on the real artifact, fix root causes, verify small units in order, test observable outcomes, and explain what limits metrics.</div>
+        <div class="pillar-chips"><code class="inline-chip">principle-prove-it-works</code> <code class="inline-chip">principle-fix-root-causes</code> <code class="inline-chip">principle-sequence-verifiable-units</code> <code class="inline-chip">principle-test-behavior-not-implementation</code> <code class="inline-chip">principle-explain-the-number</code></div>
+      </div>
+      <div class="pillar-row">
+        <div class="pillar-head"><strong>Delegation (2):</strong> Keep the main chat light by offloading bulk reads to helpers, and act on reversible steps without nagging.</div>
+        <div class="pillar-chips"><code class="inline-chip">principle-guard-the-context-window</code> <code class="inline-chip">principle-never-block-on-the-human</code></div>
+      </div>
+      <div class="pillar-row">
+        <div class="pillar-head"><strong>Meta (1):</strong> When you repeat an instruction twice, turn it into an automated lint, check, or script.</div>
+        <div class="pillar-chips"><code class="inline-chip">principle-encode-lessons-in-structure</code></div>
+      </div>
+  </div>
+</div>
+
+<div class="print-page" id="page-5">
+  
+    <header class="page-header">
+      <div class="ph-title">Close calls: which command should I pick?</div>
+      <div class="ph-sheet">Sheet 3 Front · Page 5</div>
+    </header>
+  <p class="cc-intro">Some commands sound similar. Use these side-by-side rules to pick the right one on the first try.</p>
+  
+      <section class="cc-card">
+        <div class="cc-title">1. Shaping an idea before coding</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/sharpen</code></td>
+                <td class="cc-text">Idea feels vague. Makes the goal deeper (not bigger) and rewrites your prompt.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/reframe</code></td>
+                <td class="cc-text">Know what you want plainly and want the real expert terms from other fields.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/in-your-own-words</code></td>
+                <td class="cc-text">Goal is clear; ask the AI to prove it understood before writing any code.</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="cc-card">
+        <div class="cc-title">2. Catching up after stepping away</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/ketchup</code></td>
+                <td class="cc-text">Stepped away in this same chat. Lists recent changes plus waiting decisions.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/ketchup-video</code></td>
+                <td class="cc-text">Same as /ketchup, delivered as a short subtitled slide video plus waiting calls.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/recall</code></td>
+                <td class="cc-text">Opened a new chat today. Rebuilds context from prior chats and project state. (If saved resume notes exist, session-pickup runs automatically.)</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="cc-card">
+        <div class="cc-title">3. Explaining code or cutting jargon</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/bro</code></td>
+                <td class="cc-text">Last reply had too much jargon. Restates that last message in plain English.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/how</code></td>
+                <td class="cc-text">Traces how a feature runs step by step or shows which folder owns new code.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/why</code></td>
+                <td class="cc-text">Checks project history to explain why a past decision or workaround exists.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/teach</code></td>
+                <td class="cc-text">Runs /how and /why together into one clear, paced lesson on the whole part.</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="cc-card">
+        <div class="cc-title">4. Running parallel helpers</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/arena</code></td>
+                <td class="cc-text">Runs 2 to 3 competing drafts on the SAME task, picks the winner, and blends top pieces.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/swarm</code></td>
+                <td class="cc-text">Splits DIFFERENT independent tasks (folders, files, checks) across helpers into one report.</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="cc-card">
+        <div class="cc-title">5. Teaching the AI to do better next time</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/correct</code></td>
+                <td class="cc-text">Repeats a project bug. Adds real code, type checks, lints, or tests to block it permanently.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/reflect</code></td>
+                <td class="cc-text">Found a lesson in this chat. Reads the transcript and proposes edits to update an existing skill.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/no-prose</code></td>
+                <td class="cc-text">Instruction docs grew bloated. Turns rules into real checks and trims unneeded text, checking that every cut still works.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/automate-me</code></td>
+                <td class="cc-text">Captures your personal working style from recent chats into a reusable personal mode skill.</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="cc-card">
+        <div class="cc-title">6. Checking work before shipping</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/blast-radius</code></td>
+                <td class="cc-text">Small change safety check. Finds hidden breakage outside the diff and proves safety live.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/interrogate</code></td>
+                <td class="cc-text">Adversarial multi-model stress test. Critics try to break your change; only proven bugs survive.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/thermos</code></td>
+                <td class="cc-text">Full deep branch audit. Runs security and bug review (/thermo-nuclear-review) and quality review together.</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="cc-card">
+        <div class="cc-title">7. Cleaning up code, comments, and prose</div>
+        <table class="cc-table">
+          <tbody>
+            
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/deslop</code></td>
+                <td class="cc-text">Cleans AI code bloat (dead wrappers, extra fallbacks, style drift) from your diff. Runs automatically.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/no-comments</code></td>
+                <td class="cc-text">Runs comment-sicko to delete pointless comments directly and flag confusing workaround code or suppressions, then fixes accepted ones. Runs automatically.</td>
+              </tr>
+              <tr>
+                <td class="cc-cmd"><code class="cmd-pill">/unslop</code></td>
+                <td class="cc-text">Cleans robotic phrasing, buzzwords, and filler out of human-facing docs or replies.</td>
+              </tr>
+          </tbody>
+        </table>
+      </section>
+  <div class="inventory-strip">Inside pstack-antigravity (all pre-installed): 60 core tools + 5 Pull Request and CI helpers + 3 deep review tools + 4 Antigravity-native tools = 72 skills, plus 22 playbooks, 5 specialist helpers, and 1 startup hook.</div>
+  <div class="opt-out-line">Optional settings: set PSTACK_SESSION_HOOK=off (or &quot;sessionHook&quot;: false in ~/.config/pstack/antigravity-models.json) to skip the startup hook, or install with --no-custom-agents to use built-in helpers only.</div>
+</div>
+
+<div class="print-page" id="page-6">
+  
+    <header class="page-header">
+      <div class="ph-title">Plain-English glossary &amp; your desk notes</div>
+      <div class="ph-sheet">Sheet 3 Back · Page 6</div>
+    </header>
+
+  <div class="glossary-grid">
+    <div>
+    <table class="glossary-table">
+      <tbody>
+        
+          <tr>
+            <td class="g-term">branch</td>
+            <td class="g-def">A separate copy of project history where you make changes safely without affecting the main version.</td>
+          </tr>
+          <tr>
+            <td class="g-term">CI (automated checks)</td>
+            <td class="g-def">Automated tests, builds, and style checks that run on a PR before it can be merged.</td>
+          </tr>
+          <tr>
+            <td class="g-term">comment audit</td>
+            <td class="g-def">A pre-finish check where comment-sicko deletes pointless comments directly and flags confusing workaround code or suppressions without changing how the app works.</td>
+          </tr>
+          <tr>
+            <td class="g-term">commit</td>
+            <td class="g-def">One saved checkpoint of code changes with a short message explaining what changed.</td>
+          </tr>
+          <tr>
+            <td class="g-term">decisions.tsv</td>
+            <td class="g-def">A plain tab-separated log file recording each decision, reason, proof, and outcome during long runs.</td>
+          </tr>
+          <tr>
+            <td class="g-term">diff</td>
+            <td class="g-def">The exact line-by-line list of additions and deletions between two versions of code.</td>
+          </tr>
+          <tr>
+            <td class="g-term">forge</td>
+            <td class="g-def">The code hosting service where PRs live: GitHub (gh) or Cursor Origin (origin).</td>
+          </tr>
+          <tr>
+            <td class="g-term">formal verification</td>
+            <td class="g-def">Mathematical model checking or proofs that test every possible state of critical code, beyond sample tests.</td>
+          </tr>
+          <tr>
+            <td class="g-term">hook</td>
+            <td class="g-def">A small automatic script that runs on an event, such as SessionStart when a new chat opens.</td>
+          </tr>
+          <tr>
+            <td class="g-term">lint</td>
+            <td class="g-def">An automated code checker that flags common bugs, unsafe patterns, or style issues early.</td>
+          </tr>
+      </tbody>
+    </table></div>
+    <div>
+    <table class="glossary-table">
+      <tbody>
+        
+          <tr>
+            <td class="g-term">merge conflict</td>
+            <td class="g-def">When two branches edited the same lines differently and need a clean combined version.</td>
+          </tr>
+          <tr>
+            <td class="g-term">playbook</td>
+            <td class="g-def">One of 22 built-in step-by-step checklists that guides how the AI handles a type of task.</td>
+          </tr>
+          <tr>
+            <td class="g-term">PR (Pull Request)</td>
+            <td class="g-def">A packaged set of branch commits proposed for review and automated checks before joining the main code.</td>
+          </tr>
+          <tr>
+            <td class="g-term">prompt</td>
+            <td class="g-def">The message or instruction you type to tell the AI what you want done.</td>
+          </tr>
+          <tr>
+            <td class="g-term">skill</td>
+            <td class="g-def">One of 72 reusable instruction modules invoked by a slash command or loaded automatically when relevant.</td>
+          </tr>
+          <tr>
+            <td class="g-term">subagent</td>
+            <td class="g-def">A separate helper AI launched to handle a focused slice of work while keeping your main chat clean.</td>
+          </tr>
+          <tr>
+            <td class="g-term">suppression</td>
+            <td class="g-def">A special code tag that silences a lint or type check warning, audited closely before shipping.</td>
+          </tr>
+          <tr>
+            <td class="g-term">transcript</td>
+            <td class="g-def">The saved record of messages and tool runs from a chat session, read by /recall and /reflect.</td>
+          </tr>
+          <tr>
+            <td class="g-term">type check</td>
+            <td class="g-def">An automated check verifying that data shapes and function inputs match before the app runs.</td>
+          </tr>
+          <tr>
+            <td class="g-term">worktree</td>
+            <td class="g-def">An isolated folder checked out to a separate branch so parallel work does not collide with your main folder.</td>
+          </tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <section class="notes-box">
+    <div class="notes-title">My favorites and notes</div>
+    <div class="notes-subtitle">Write down the commands you reach for most and any project-specific reminders.</div>
+    <table class="fav-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Command</th>
+          <th>When I use it</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+      <tr>
+        <td class="fav-num">1.</td>
+        <td class="fav-cmd"></td>
+        <td class="fav-when"></td>
+      </tr>
+      <tr>
+        <td class="fav-num">2.</td>
+        <td class="fav-cmd"></td>
+        <td class="fav-when"></td>
+      </tr>
+      <tr>
+        <td class="fav-num">3.</td>
+        <td class="fav-cmd"></td>
+        <td class="fav-when"></td>
+      </tr>
+      <tr>
+        <td class="fav-num">4.</td>
+        <td class="fav-cmd"></td>
+        <td class="fav-when"></td>
+      </tr>
+      <tr>
+        <td class="fav-num">5.</td>
+        <td class="fav-cmd"></td>
+        <td class="fav-when"></td>
+      </tr>
+      </tbody>
+    </table>
+    <div class="notes-subhead">Personal notes</div>
+    <div class="note-line"></div><div class="note-line"></div><div class="note-line"></div><div class="note-line"></div><div class="note-line"></div><div class="note-line"></div>
+  </section>
+</div>
+
+
+<script>
+(function() {
+  if (!window.location.search.includes('measure=1')) return;
+  const targetMarginIn = parseFloat(document.documentElement.dataset.marginIn || '0.45');
+  const targetPages = parseInt(document.documentElement.dataset.targetPages || '6', 10);
+  const printableWIn = +(8.5 - 2 * targetMarginIn).toFixed(4);
+  const printableHIn = +(11.0 - 2 * targetMarginIn).toFixed(4);
+  const PX_PER_IN = 96;
+
+  document.body.style.width = printableWIn + 'in';
+  document.body.style.margin = '0';
+  document.body.style.padding = '0';
+
+  const bodyStyle = getComputedStyle(document.body);
+  const bodyFontPx = parseFloat(bodyStyle.fontSize);
+  const bodyFontPt = +(bodyFontPx * 72 / 96).toFixed(2);
+
+  let minFontPx = Infinity;
+  let minFontInfo = null;
+  let maxFontPx = 0;
+
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!node.nodeValue || !node.nodeValue.trim()) continue;
+    const el = node.parentElement;
+    if (!el || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const px = parseFloat(cs.fontSize);
+    const pt = +(px * 72 / 96).toFixed(2);
+    if (px < minFontPx) {
+      minFontPx = px;
+      minFontInfo = {
+        pt,
+        tag: el.tagName.toLowerCase(),
+        className: el.className || '',
+        sample: node.nodeValue.trim().slice(0, 48)
+      };
+    }
+    if (px > maxFontPx) maxFontPx = px;
+  }
+
+  const pageEls = Array.from(document.querySelectorAll('.print-page'));
+  const pageMetrics = pageEls.map((el, idx) => {
+    const rect = el.getBoundingClientRect();
+    const hIn = +(rect.height / PX_PER_IN).toFixed(3);
+    const overflowIn = +(hIn - printableHIn).toFixed(3);
+    return {
+      logicalPage: idx + 1,
+      heightPx: Math.round(rect.height),
+      heightIn: hIn,
+      printableHIn,
+      overflowIn,
+      overflows: overflowIn > 0.01,
+      fillPct: +((hIn / printableHIn) * 100).toFixed(1)
+    };
+  });
+
+  const wrappedCmdPills = [];
+  for (const pill of document.querySelectorAll('.cmd-pill')) {
+    const rects = pill.getClientRects();
+    if (rects.length > 1) {
+      wrappedCmdPills.push(pill.textContent.trim());
+    }
+  }
+
+  const metrics = {
+    targetPages,
+    marginIn: targetMarginIn,
+    printableWIn,
+    printableHIn,
+    bodyFontPt,
+    minFontPt: +(minFontPx * 72 / 96).toFixed(2),
+    minFontInfo,
+    maxFontPt: +(maxFontPx * 72 / 96).toFixed(2),
+    anyPageOverflows: pageMetrics.some(p => p.overflows),
+    wrappedCmdPills,
+    pages: pageMetrics
+  };
+
+  const pre = document.createElement('pre');
+  pre.id = '__PRINT_METRICS__';
+  pre.textContent = JSON.stringify(metrics, null, 2);
+  document.body.appendChild(pre);
+})();
+</script>
+
+</body>
+</html>
